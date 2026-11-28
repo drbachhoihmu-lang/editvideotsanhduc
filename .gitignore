@@ -1,0 +1,21 @@
+# Không đưa lên GitHub: video, file trung gian, file rác, môi trường Python
+*.mp4
+*.mov
+*.MOV
+*.mkv
+*.avi
+*.m4a
+*.mp3
+*.aac
+*.webm
+__pycache__/
+*.pyc
+*.bak*
+.DS_Store
+.venv*/
+node_modules/
+out/
+*.log
+*.lock
+.env
+.env.*

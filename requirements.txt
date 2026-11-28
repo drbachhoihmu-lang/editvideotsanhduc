@@ -1,0 +1,13 @@
+# Python 3.10+ (đã chạy thật trên 3.12). Cài: pip install -r requirements.txt
+numpy>=1.26
+pillow>=10
+faster-whisper>=1.1        # nhận giọng tiếng Việt (large-v3)
+av>=11,<16                 # faster-whisper 1.2 goi av.open(metadata_errors=...) - av 19 bo tham so nay
+opencv-python>=4.9,<5      # beauty.py (5.x chua thu)
+mediapipe>=0.10,<0.11      # 1.x sap tren macOS (Metal); mặt / da / môi (beauty.py, chin.py, dải bối cảnh)
+opencv-contrib-python>=4.9,<5   # mediapipe keo theo, phai cung ban 4.x voi opencv-python
+pillow-heif>=0.16          # ảnh HEIC từ iPhone (kho cảnh thật)
+# Tuỳ chọn:
+# yt-dlp                   # tải video mẫu để học phong cách (scripts/hoc_phong_cach.py)
+# Có card NVIDIA thì cài thêm để nhận giọng nhanh gấp ~10 lần (không có thì tự chạy CPU):
+# nvidia-cublas-cu12 nvidia-cudnn-cu12 nvidia-cuda-nvrtc-cu12
