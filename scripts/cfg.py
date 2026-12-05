@@ -7,6 +7,7 @@ dan tu day thay vi viet cung, nho vay chay duoc tren may khac va lo khac.
 Thu tu tim thu muc lo: bien moi truong DSV_BATCH -> thu muc hien tai.
 """
 import json, os, sys
+import may  # noqa: F401 — đặt UTF-8 cho Windows + đường dẫn của máy
 
 BATCH = os.environ.get("DSV_BATCH") or os.getcwd()
 BATCH = os.path.abspath(BATCH)

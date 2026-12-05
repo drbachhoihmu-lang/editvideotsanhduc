@@ -8,7 +8,8 @@ Dùng (DSV_BATCH = lô):
   PYGF tai_canh.py 187 299 TK279    tải các cảnh này (số hoặc mã TK) để XEM dải khung trước khi chọn
   PYGF tai_canh.py --clip N         tải mọi cảnh bản dựng clip N dùng (map.json) — dung.py tự gọi trước khi ghép cảnh
 """
-import fcntl, json, os, re, subprocess, sys
+import json, os, re, subprocess, sys
+import may
 import cfg, gf, kho_tk
 
 DICH = cfg.W + "/canh"
@@ -55,7 +56,7 @@ def tai(ds):
             loi.append("%s: không có trong bảng chữ của kho (cảnh chưa có link trên Sheet?)" % a); continue
         x = cm[so]; dst = "%s/%s" % (DICH, x["file"]); khung = "%s/khung/%s.jpg" % (DICH, so); nguon = "%s/khung/%s.id" % (DICH, so)
         with open("%s/%s.lock" % (TAM, so), "w") as khoa:     # dựng + người biên tập cùng cần một cảnh: tải lần lượt, không ghi đè file dở của nhau
-            fcntl.flock(khoa, fcntl.LOCK_EX)
+            may.khoa(khoa)
             da_co = os.path.exists(dst) and os.path.exists(khung)
             if da_co and os.path.exists(nguon) and open(nguon).read().strip() == x["drive_id"]:
                 continue                                       # bản trong lô đúng là bản đang ghi trên Sheet (đổi link cảnh thì tải lại)

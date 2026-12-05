@@ -23,9 +23,9 @@ SHARP = "unsharp=9:9:0.30:9:9:0,unsharp=5:5:0.40:5:5:0"
 def prescale(path):
     """Clip quay ra nho hon 1080 thi phong len TRUOC khi key, de cac buoc
     lam sach mat na (tinh bang diem anh) chay dung ti le."""
-    w = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0",
+    w = (subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0",
                         "-show_entries", "stream=width", "-of", "csv=p=0", path],
-                       capture_output=True, text=True).stdout.strip().strip(",")
+                       capture_output=True, text=True).stdout.split() or [""])[0].strip(",")
     if w and int(w) < 1080:
         return "scale=1080:1920:flags=lanczos,"
     return ""

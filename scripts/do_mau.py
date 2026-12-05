@@ -16,8 +16,8 @@ from beauty import LIPS_IN, LIPS_OUT, MODELS
 
 
 def _wh(path):
-    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
-                        "-of", "csv=p=0", path], capture_output=True, text=True).stdout.strip().split(",")
+    r = (subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                        "-of", "csv=p=0", path], capture_output=True, text=True).stdout.split() or [""])[0].split(",")
     return (1920, 1080) if int(r[0]) > int(r[1]) else (1080, 1920)   # nguon ngang (lo 18-11) giu khung ngang
 
 

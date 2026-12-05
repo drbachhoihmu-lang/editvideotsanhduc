@@ -5,11 +5,12 @@ Bảo đảm cả mức nghe (-14 LUFS) lẫn trần đỉnh (-1.5 dBTP). Không
 import json, re, subprocess, os, sys
 import os
 import cfg
+import am_thanh
 
 W = cfg.W
 SRCDIR = W + "/final"
 DST = W + "/final_ok"
-I, TP, LRA = -14.0, -1.5, 11.0
+I, TP, LRA = round(am_thanh.muc_lufs(-14.0), 1), -1.5, 11.0   # độ to: tab Âm thanh "tiếng video gốc" (100 % = −14 LUFS)
 
 
 def run(cmd):

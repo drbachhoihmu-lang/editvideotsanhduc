@@ -13,7 +13,8 @@ import numpy as np
 import cfg
 
 HERE = os.path.dirname(os.path.abspath(__file__)); W = cfg.W; SR = 16000; FR = 320
-PYMLX = os.path.expanduser("~/AI/ds-video-vertical/.venv-mlx/bin/python")
+import may
+PYMLX = may.PY_WHISPER
 n = int(sys.argv[1])
 d = json.load(open("%s/v%d.json" % (W, n), encoding="utf-8"))
 ws = sorted([w for s in d["segments"] for w in s["words"]], key=lambda w: w["s"])

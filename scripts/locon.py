@@ -48,8 +48,8 @@ def quiet_window(n):
 
 def tre_tieng(path):
     """Tiếng của file bắt đầu trễ hơn hình bao nhiêu giây (mốc của rãnh tiếng trong file; cùng cách đo với final.audio_offset)."""
-    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=start_time", "-of", "csv=p=0", path],
-                       capture_output=True, text=True).stdout.strip()
+    r = (subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=start_time", "-of", "csv=p=0", path],
+                        capture_output=True, text=True).stdout.split() or [""])[0].strip(",")
     try:
         return max(0.0, float(r))
     except ValueError:
@@ -66,8 +66,8 @@ def run(n):
         sys.exit("clip%d: khong thay prep" % n)
     os.makedirs(cfg.W + "/dn", exist_ok=True); os.makedirs(cfg.W + "/prep_dn", exist_ok=True)
     raw = "%s/dn/raw%d.wav" % (cfg.W, n); out = "%s/dn/clean%d.wav" % (cfg.W, n)
-    ch = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=channels", "-of", "csv=p=0", src],
-                        capture_output=True, text=True).stdout.strip()
+    ch = (subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=channels", "-of", "csv=p=0", src],
+                         capture_output=True, text=True).stdout.split() or [""])[0].strip(",")
     import kenh_mic
     mic = MIC or (kenh_mic.mic_channel(src) if ch == "2" else None)
     af = "pan=mono|c0=%s" % mic if mic else "anull"     # None = 2 kenh deu co giong, cung pha -> tron (-ac 1)

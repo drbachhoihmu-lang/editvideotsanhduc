@@ -13,7 +13,7 @@ bt/clipN.json = {"fixes": {"nghe nham": "dung"}, "drops": [[a, b, "ly do"]], "ti
 Dung: python ghep_bt.py [N ...]
 """
 import itertools, json, os, subprocess, sys
-import cfg, kho_tk
+import cfg, kho_tk, may
 
 HERE = os.path.dirname(os.path.abspath(__file__)); PY = sys.executable; W = cfg.W
 BROLL_DIR = W + "/canh"   # cảnh minh hoạ tải từ Drive về riêng cho lô (tai_canh.py; dung.py tự gọi trước khi ghép cảnh)
@@ -143,12 +143,13 @@ def main(clips):
                  max(gaps) if gaps else 0, longw or "-", len(sl), dur))
     save(W + "/overlays.json", overlays); save(W + "/slots.json", slots); save(W + "/map.json", m)
     # nhac rieng tung clip -> config "music_map"
-    catp = os.path.expanduser("~/AI/ds-video-vertical/nhac/kho/prep/catalog.json")
+    catp = may.NHAC_CAT
     if os.path.exists(catp):
         catalog = json.load(open(catp, encoding="utf-8")); c = json.load(open(W + "/config.json", encoding="utf-8"))
         mm = c.get("music_map", {})
         for n, bt in bt_all.items():
             nm = bt.get("nhac")
+            nm = next((k for k in catalog if kho_tk.khong_dau(k) == kho_tk.khong_dau(nm or "")), nm)   # AI có thể gõ tên không dấu
             if nm in catalog:
                 mm[str(n)] = catalog[nm]["file"]
             elif nm:
@@ -166,6 +167,5 @@ def main(clips):
 if __name__ == "__main__":
     # dây chuyền có thể chạy kiểm máy nhiều clip cùng lúc (biên tập song song, 23/11/2026): các file chung
     # fixes/drops/overlays/slots/map.json được đọc–sửa–ghi lại -> khoá cả lô, mỗi lần chỉ một clip ghép
-    import fcntl
-    khoa = open(W + "/.ghep_bt.lock", "w"); fcntl.flock(khoa, fcntl.LOCK_EX)
+    khoa = open(W + "/.ghep_bt.lock", "w"); may.khoa(khoa)
     main([int(a) for a in sys.argv[1:]] or sorted(int(f[4:-5]) for f in os.listdir(W + "/bt") if f.startswith("clip")))

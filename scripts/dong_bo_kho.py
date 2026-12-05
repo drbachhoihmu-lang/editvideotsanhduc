@@ -25,7 +25,7 @@ def lo(cm):
         (co if f else thieu).append(f or c)
         print("  clip %d @%.1fs %s %s → %s%s" % (c["clip"], c["src_a"], c["tk"], c["ten"], "ĐÃ CÓ %s" % f if f else "CHƯA TẠO",
                                              "" if f else " (cảnh tạm: %s)" % (c["tam"] or "không có, bỏ khe")))
-    print("Lô %s: %d cảnh chờ, còn thiếu %d." % (W, len(cho), len(thieu)))
+    print("%d cảnh chờ, còn thiếu %d." % (len(cho), len(thieu)))
     if "--mo-khoa" in sys.argv:
         loi = tai_canh.tai(co)
         for l in loi:

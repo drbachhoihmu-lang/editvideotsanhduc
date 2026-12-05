@@ -1,30 +1,32 @@
 # -*- coding: utf-8 -*-
-"""Bảng theo dõi dựng video Thạc sĩ Anh Đức — trang web chạy trên máy (http://127.0.0.1:8770), bố cục giống Ghép video Flow.
-Người dùng 20/11/2026: mở lên xem video nào đang ở bước nào, thiếu mấy cảnh, cài đặt nhạc/phụ đề của lô, danh sách video đã
-edit xong; có nút dọn lô (CHỈ dọn khi bấm nút; bấm là dọn, không đối chiếu lại với Drive) và nút xoá từng
-file trong kho cảnh / nhạc / tiếng hiệu ứng. Việc biên tập vẫn do Claude làm trong chat — trang này không có nút "Chạy".
+"""Ứng dụng dựng video Thạc sĩ Anh Đức — trang chạy trên máy (http://127.0.0.1:8770), mở trong cửa sổ riêng bằng app_gui.py.
+Bản ĐỘC LẬP (28/11/2026): không còn điều khiển bằng chat Claude desktop. Thêm video (link Drive hoặc file trên máy) → máy tải,
+chuyển giọng thành chữ → nút "Chạy" gọi scripts/dieu_phoi.py: dây chuyền máy + AI biên tập / xem lại qua CLI Claude, GPT
+(Codex), Gemini (scripts/nao.py, chọn ở mục Cài đặt) → chờ cảnh → dựng → nút "Giao lên Drive".
+Xem video nào đang ở bước nào, thiếu mấy cảnh, cài đặt của lô; nút dọn lô (CHỈ dọn khi bấm), xoá file kho nhạc / hiệu ứng.
 
-Chạy bằng python của Ghép video Flow (gf.PYGF: có thư viện Google + pywebview); server chỉ dùng thư viện chuẩn.
-  PYGF app.py            mở server (dùng cho trình duyệt / kiểm thử)      PYGF app_gui.py   mở cửa sổ riêng (biểu tượng Desktop)
-Dữ liệu đọc thẳng từ thư mục lô (~/AI/ds-video-vertical/lo/<lô>/lo): config.json, clips.json, bt/, kiemtra/, kiemtra/dc/.
+  python app.py            mở server (trình duyệt / kiểm thử)        python app_gui.py   mở cửa sổ riêng (biểu tượng Desktop)
+Dữ liệu đọc thẳng từ thư mục lô (<dữ liệu>/lo/<lô>/lo): config.json, clips.json, bt/, kiemtra/, kiemtra/dc/, kiemtra/dp/.
 Xoá = đưa vào Thùng rác (lấy lại được), không bao giờ xoá hẳn.
 """
-import json, mimetypes, os, re, shutil, subprocess, sys, threading, time, urllib.parse
+import hashlib, json, mimetypes, os, re, shutil, subprocess, sys, tempfile, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 S = os.path.join(os.path.dirname(HERE), "scripts")
 sys.path.insert(0, S)
-import gf, hang_doi, kho_tk   # noqa: E402
+import may   # noqa: E402 — đặt UTF-8 cho Windows + đường dẫn của máy (phải import trước các module khác của scripts/)
+import gf, hang_doi, kho_tk, luot, nao   # noqa: E402
 
-HOME = os.path.expanduser("~/AI/ds-video-vertical")
-LO = os.environ.get("BTD_LO") or HOME + "/lo"          # BTD_LO: trỏ sang thư mục lô thử khi kiểm thử
-NHAC, SFX = HOME + "/nhac", HOME + "/sfx-anhduc"
+HOME = may.HOME
+LO = may.LO                                             # BTD_LO: trỏ sang thư mục lô thử khi kiểm thử
+NHAC, SFX = may.NHAC, may.SFX
+CUA_SO = None                                           # app_gui.py gán cửa sổ pywebview vào đây (hộp chọn file)
 HANG_DOI = os.path.join(LO, "hang_doi.json")
 CONG = int(os.environ.get("BTD_CONG") or 8770)
 SHEET_DS, TAB_DS = "13Zd7uRkbGXCXurEIhPvqWInO6fjb0u4Tdi8S5fw46Rs", "THẠC SĨ ANH ĐỨC"   # sheet "DANH SÁCH VIDEO oke"
 LINK_DS = "https://docs.google.com/spreadsheets/d/%s/edit#gid=878385632" % SHEET_DS
-DESKTOP, GIAO_TEN = os.path.realpath(os.path.expanduser("~/Desktop")), "Video Thac si Anh Duc - LO "   # thư mục giao: ~/Desktop/<GIAO_TEN…>
+DESKTOP, GIAO_TEN = os.path.realpath(may.GIAO), "Video Thac si Anh Duc - LO "   # thư mục giao: <may.GIAO>/<GIAO_TEN…> (mặc định Desktop)
 _khoa_viec = threading.Lock()
 D = {"kho": [], "ds": [], "du": {}, "giao": {}, "google": {"ok": False, "email": "", "loi": "chưa kiểm tra"}, "luc": 0}   # dữ liệu nền (mạng, du)
 VIEC = {}                                                # việc chạy nền: {tên: {"dang", "log", "ket_qua"}}
@@ -63,24 +65,24 @@ def chi_muc():
 
 def day_chuyen_dang_chay(moi=False):
     """Các thư mục lô đang có tiến trình của skill chạy (dây chuyền, dựng, làm đẹp…) — đọc biến DSV_BATCH của tiến trình."""
-    def doc():
-        r = subprocess.run(["ps", "eww", "-axo", "command"], capture_output=True, text=True).stdout
-        return {os.path.realpath(m.group(1)) for l in r.split("\n") if "ds-video-vertical/scripts/" in l
-                for m in [re.search(r"DSV_BATCH=(\S+)", l)] if m}
-    return doc() if moi else dem("ps", 5, doc)
+    return may.lo_dang_chay() if moi else dem("ps", 3, may.lo_dang_chay)
 
 
 # ------------------------------------------------------------------ nền: Sheet + dung lượng
 def lam_moi_mang():
+    g = gf.trang_thai()                                   # ok = đã đăng nhập (ghi Sheet / tải lên Drive được)
     try:
-        import drive_len
-        hang = gf.doc_vung(kho_tk.SHEET_ID, kho_tk.VUNG)
-        D["kho"] = kho_tk.tu_hang(hang)
+        hang = gf.doc_vung(kho_tk.SHEET_ID, kho_tk.VUNG)     # Sheet kho chia sẻ công khai: chưa đăng nhập vẫn đọc được
+        D["kho"] = kho_tk.tu_hang(hang); g["doc_kho"] = True
+    except Exception as e:                                # noqa: BLE001 — mất mạng: trang vẫn chạy bằng dữ liệu trên máy
+        g["doc_kho"] = False; g["loi"] = (g.get("loi") or "") + " · không đọc được Kho Thần Kinh: " + str(e)[:200]
+        hang = None
+    try:
         D["ds"] = gf.doc_vung(SHEET_DS, "'%s'!A1:I" % TAB_DS)
-        D["google"] = {"ok": True, "email": drive_len.trang_thai().get("email", ""), "loi": ""}
-    except Exception as e:                                # noqa: BLE001 — mất mạng / chưa đăng nhập: trang vẫn chạy bằng dữ liệu trên máy
-        D["google"] = {"ok": False, "email": "", "loi": str(e)[:300]}
-    else:
+    except Exception:                                     # noqa: BLE001 — sheet danh sách video riêng tư: cần đăng nhập
+        pass
+    D["google"] = g
+    if hang is not None:
         try:
             kho_tk.dong_bo(hang)                          # bảng chữ của kho luôn theo Sheet (cảnh mới có link được cấp số)
         except Exception as e:                            # noqa: BLE001 — lỗi ghi bảng chữ không phải lỗi Google
@@ -91,19 +93,18 @@ def lam_moi_mang():
 def lam_moi_du():
     ds = [NHAC, SFX]
     for ten in ds_lo():
-        goc = os.path.join(LO, ten); c = doc_json(goc + "/lo/config.json", {})
-        ds += [goc + "/goc", goc + "/lo"] + ([c["deliver"]] if c.get("deliver") else [])
+        goc = os.path.join(LO, ten); c = doc_json(goc + "/lam-viec/config.json", {})
+        ds += [goc + "/goc", goc + "/lam-viec"] + ([c["deliver"]] if c.get("deliver") else [])
     for p in ds:
         if os.path.isdir(p):
-            r = subprocess.run(["du", "-sk", p], capture_output=True, text=True).stdout.split()
-            D["du"][p] = round(int(r[0]) / 1048576, 2) if r else 0
+            D["du"][p] = may.dung_luong_gb(p)
 
 
 def lam_moi_giao():
     """Liệt kê thư mục giao của từng lô (thường nằm ở Desktop). Làm ở luồng nền vì lần đầu macOS hỏi quyền đọc Desktop và
     lệnh đọc đứng chờ tới khi người dùng trả lời — trang vẫn chạy, chỉ báo "chưa đọc được thư mục giao"."""
     for ten in ds_lo():
-        g = (doc_json("%s/%s/lo/config.json" % (LO, ten)) or {}).get("deliver")
+        g = (doc_json("%s/%s/lam-viec/config.json" % (LO, ten)) or {}).get("deliver")
         if g:
             try:
                 D["giao"][g] = {"final": os.listdir(g + "/final") if os.path.isdir(g + "/final") else [],
@@ -119,11 +120,20 @@ def nen(ham, nghi):
 
 
 # ------------------------------------------------------------------ đọc lô
-def ds_lo():
+DA_GIAO = may.DA_GIAO                                      # hồ sơ nhỏ của video đã giao + đã dọn
+
+
+def _ds(goc, tep):
     try:
-        return sorted((t for t in os.listdir(LO) if os.path.exists("%s/%s/lo/config.json" % (LO, t)) or os.path.exists("%s/%s/ho_so/ho_so.json" % (LO, t))), reverse=True)
+        return {t: os.path.getmtime("%s/%s/%s" % (goc, t, tep)) for t in os.listdir(goc) if os.path.exists("%s/%s/%s" % (goc, t, tep))}
     except OSError:
-        return []
+        return {}
+
+
+def ds_lo():
+    """Tên thư mục của mọi video: đang làm (<video>/lam-viec) và đã dọn (hồ sơ ở da-giao). Mới trước."""
+    x = dict(_ds(DA_GIAO, "ho_so.json"), **_ds(LO, "lam-viec/config.json"))
+    return sorted(x, key=x.get, reverse=True)
 
 
 def cai_dat_lo(c):
@@ -137,8 +147,8 @@ def cai_dat_lo(c):
             "canh_nen": c.get("broll_fit"), "cho_canh": bool(c.get("cho_canh")), "mot_viec_nang": bool(c.get("mot_viec_nang"))}
 
 
-SOAN_TAM = {"soan_kq.jsonl", "soan_viec.json", "tudong_va_tu.json"}   # file máy soạn sẵn ghi vào bt/tmpN (không phải dấu hiệu Claude đang biên tập)
-TEN_BUOC = {"soan": "soạn sẵn bản lời", "lamdep": "làm đẹp hình", "tudong": "máy kiểm bản cắt", "dung": "dựng video"}
+SOAN_TAM = {"soan_kq.jsonl", "soan_viec.json", "tudong_va_tu.json"}   # file máy soạn sẵn ghi vào bt/tmpN (không phải dấu hiệu AI đang biên tập)
+TEN_BUOC = {"soan": "soạn sẵn bản lời", "lamdep": "chỉnh màu", "tudong": "máy kiểm bản cắt", "dung": "dựng video"}
 
 
 def nhat_ky(W, so_dong=8):
@@ -154,21 +164,39 @@ def nhat_ky(W, so_dong=8):
             viec = {"bat dau": "bắt đầu ", "xong": "xong ", "LOI": "LỖI khi "}[m.group(4)] + TEN_BUOC[m.group(2)]
             kq.append({"gio": m.group(1), "chu": "Video %s: %s" % (m.group(3), viec), "loi": m.group(4) == "LOI"})
         elif re.match(r"\d\d:\d\d:\d\d ", l):
-            for mau, chu in (("CHO TAO CANH", "Lô dừng trước bước dựng, chờ bạn tạo cảnh"), ("=== bat dau", "Dây chuyền bắt đầu chạy"),
-                             ("=== HET ===", "Dây chuyền chạy xong cả lô"), ("TAM DUNG", "Tạm dừng theo yêu cầu của bạn")):
+            for mau, chu in (("CHO TAO CANH", "Video dừng trước bước dựng, chờ bạn tạo cảnh"), ("=== bat dau", "Dây chuyền bắt đầu chạy"),
+                             ("=== HET ===", "Dây chuyền chạy xong"), ("TAM DUNG", "Tạm dừng theo yêu cầu của bạn")):
                 if mau in l:
                     kq.append({"gio": l[:5], "chu": chu, "loi": False})
+    try:
+        for l in open(W + "/kiemtra/dp/dieu_phoi.log", encoding="utf-8", errors="replace").read().split("\n")[-120:]:
+            m = re.match(r"(\d\d:\d\d):\d\d (.+)", l)
+            if m and not m.group(2).startswith(("kho cảnh:", "kho nhạc:", "clip")):
+                kq.append({"gio": m.group(1), "chu": m.group(2)[:260], "loi": "LỖI" in l or "BỎ QUA" in l or "chưa ra kết quả" in l})
+    except OSError:
+        pass
+    kq.sort(key=lambda e: e["gio"])
     return kq[-so_dong:][::-1]
 
 
+def dieu_phoi_info(W):
+    """Tình trạng bộ điều phối của một lô (scripts/dieu_phoi.py ghi kiemtra/dp/trang_thai.json)."""
+    d = doc_json(W + "/kiemtra/dp/trang_thai.json", {}) or {}
+    chay = may.tien_trinh_song(may.pid_that(W + "/kiemtra/dc/pid_dieu_phoi.txt"))
+    chua_ghi = doc_json(W + "/kiemtra/canh_thieu_chua_ghi.json", []) or []
+    dung_cho = bool(d.get("dung_cho_canh")) and not chay and not os.path.exists(W + "/kiemtra/canh_du.done")   # đã dừng hẳn ở bước tạo cảnh
+    return {"chay": chay, "dung_cho_canh": dung_cho,
+            "viec": d.get("viec", "") if chay or d.get("xong") or dung_cho else ("Đã dừng giữa chừng — bấm Chạy để làm tiếp" if d else ""),
+            "ai": d.get("ai", "") if chay else "", "cho_ban": d.get("cho_ban", "") if chay or dung_cho else "", "loi": d.get("loi", []), "xong": bool(d.get("xong")),
+            "da_chay": bool(d), "chua_ghi": chua_ghi, "ai_da_lam": doc_json(W + "/kiemtra/dp/ai_da_lam.json", {}) or {}}
+
+
 def lo_info(ten):
-    goc = os.path.join(LO, ten); W = goc + "/lo"
+    goc = os.path.join(LO, ten); W = goc + "/lam-viec"
     if not os.path.exists(W + "/config.json"):
-        hs = doc_json(goc + "/ho_so/ho_so.json")
+        hs = doc_json("%s/%s/ho_so.json" % (DA_GIAO, ten))
         if hs:
-            do = [f for f in os.listdir(goc) if f.startswith("da-don-")]
-            hs.update(da_don=True, thu_muc=goc, trang_thai="Dọn dở: thư mục “%s” còn nằm trong lô, chưa vào Thùng rác — kéo nó vào Thùng rác bằng tay" % do[0]
-                      if do else "Đã dọn — video ở trên Drive")
+            hs.update(da_don=True, thu_muc="%s/%s" % (DA_GIAO, ten), trang_thai="Đã dọn — video ở trên Drive")
         return hs
     c, clips = doc_json(W + "/config.json", {}), doc_json(W + "/clips.json", {})
     co = lambda p: os.path.exists(W + "/" + p)
@@ -192,12 +220,16 @@ def lo_info(ten):
     g = D["giao"].get(giao_dir) or {"final": [], "thumb": set(), "cam": bool(giao_dir)}   # luồng nền đọc (xem lam_moi_giao)
     ds_final, cam = g["final"], g["cam"]
     chay = os.path.realpath(W) in day_chuyen_dang_chay()
+    dp = dieu_phoi_info(W)
+    dang_chu = any(m.get("lo") == ten and m["trang_thai"] == "dang_chu" for m in hang_doi.doc(HANG_DOI))   # máy đang chuyển giọng thành chữ cho lô này
     tam_dung = open(W + "/kiemtra/tam_dung.txt", encoding="utf-8").read().strip() if co("kiemtra/tam_dung.txt") else ""
     mt = lambda p: os.path.getmtime(W + "/" + p) if co(p) else 0
     dang = lambda k, n: chay and co(dc + "%s_%s.out" % (k, n)) and not co(dc + "%s_%s.done" % (k, n)) and not co(dc + "%s_loi_%s.done" % (k, n))
 
     def bt_dang(n):
-        """Claude đang biên tập video n: đã đánh dấu giao biên tập, hoặc bt/tmpN có file mới hơn lúc máy soạn xong."""
+        """AI đang biên tập video n: bộ điều phối đang chạy và đã giao biên tập, hoặc bt/tmpN có file mới hơn lúc máy soạn xong."""
+        if not dp["chay"]:
+            return False
         try:
             moi = max((e.stat().st_mtime for e in os.scandir("%s/bt/tmp%s" % (W, n)) if e.name not in SOAN_TAM), default=0)
         except OSError:
@@ -236,13 +268,13 @@ def lo_info(ten):
         elif loi == "dung":
             buoc, muc = "Lỗi khi dựng", 5
         elif b["xem_lai"] and b["kiem_may"]:
-            buoc, muc = ("Chờ làm đẹp hình" if not b["lam_dep"] else "Chờ tạo cảnh" if cho_canh and not mo else "Chờ tới lượt dựng"), 5
+            buoc, muc = ("Chờ làm đẹp hình" if not b["lam_dep"] else ("Đã dừng — chờ bạn tạo cảnh" if not dp["chay"] else "Chờ tạo cảnh") if cho_canh and not mo else "Chờ tới lượt dựng"), 5
         elif b["bien_tap"]:
             buoc, muc = ("Đang xem lại" if b["kiem_may"] else "Máy đang kiểm bản cắt"), 4
         elif b["soan"]:
             buoc, muc = ("Đang biên tập" if bt_dang(n) else "Chờ biên tập"), 3
         elif b["chu"]:
-            buoc, muc = ("Máy đang soạn sẵn" if chay else "Đã chuyển thành chữ — chờ Claude làm tiếp"), 2
+            buoc, muc = ("Máy đang soạn sẵn" if chay else "Đã chuyển thành chữ — bấm Chạy để làm tiếp"), 2
         elif b["tai"]:
             buoc, muc = "Chuyển giọng nói thành chữ", 1
         else:
@@ -252,10 +284,11 @@ def lo_info(ten):
         # 8 cột của bảng Theo dõi: xong | dang (đang làm) | ban (chờ bạn) | loi | cho (chưa tới) | bo (không cần)
         o = lambda xong, dg, k="": "loi" if k and loi == k else "xong" if xong else "dang" if dg and not tam_dung else "cho"
         kiem_xong = b["xem_lai"] and b["kiem_may"]
-        cot = [o(b["chu"], False), o(b["soan"], dang("soan", n), "soan"), o(b["lam_dep"], dang("lamdep", n), "lamdep"),
-               o(b["bien_tap"], b["soan"] and bt_dang(n)), o(kiem_xong, b["bien_tap"], "tudong"),
+        cot = [o(b["chu"], dang_chu), o(b["soan"], dang("soan", n), "soan"), o(b["lam_dep"], dang("lamdep", n), "lamdep"),
+               "loi" if os.path.exists("%s/kiemtra/dp/bt_hong_%s.txt" % (W, n)) else o(b["bien_tap"], b["soan"] and bt_dang(n)),
+               o(kiem_xong, b["bien_tap"] and (chay or dp["chay"]), "tudong"),
                # mở khoá cảnh là theo CẢ LÔ — video chưa xem lại xong (chưa chọn cảnh) thì chưa được tích xanh
-               "bo" if not cho_canh else "xong" if mo and (kiem_xong or b["dung"]) else "ban" if kiem_xong else "cho",
+               "bo" if not cho_canh else "xong" if b["dung"] or (mo and kiem_xong) else "ban" if kiem_xong else "cho",   # đã dựng rồi (kể cả dựng bằng cảnh tạm) thì không còn "dừng chờ bạn"
                o(b["dung"], dang("dung", n), "dung"), o(b["giao"], False)]
         tieu_de = f_giao[len(so) + 3:-4] if f_giao else (bt.get("title") or {}).get("text", "")
         dong = hang.get(n) or (theo_tieu_de.get(kho_tk.khong_dau(tieu_de)) if f_giao else None)
@@ -263,13 +296,14 @@ def lo_info(ten):
         bia = "%s/thumb/clip%s.jpg" % (giao_dir, n); co_bia = "clip%s.jpg" % n in g["thumb"]
         videos.append({"n": int(n), "mvi": mvi, "ma": so, "buoc": buoc, "muc": muc, "loi": loi, "cac_buoc": b, "cot": cot, "dang_kiem": dang("tudong", n),
                        "tieu_de": tieu_de, "dai": (do.get(n) or {}).get("dai_s") or (giao_json.get(n) or {}).get("dai"), "nhac": bt.get("nhac", ""), "canh": canh, "thieu": thieu, "do": do.get(n),
-                       "bao_cao": (bt.get("bao_cao") or "")[:1500], "bia": tep(bia) if co_bia else "",
+                       "bao_cao": (bt.get("bao_cao") or "")[:1500], "soat": doc_json("%s/kiemtra/soat_phude_c%s.json" % (W, n)), "bia": tep(bia) if co_bia else "",
+                       "xem": tep(os.path.join(final, f_giao or "clip%s.mp4" % n)) if (f_giao or "clip%s.mp4" % n) in ds_final else "",
                        "giao": {"ten": f_giao, "tep": os.path.join(final, f_giao), "link": r[4] if len(r) > 4 else "",
                                 "ngay": r[7] if len(r) > 7 else "", "dong": dong} if f_giao else None})
     het = bool(videos) and all(v["cac_buoc"]["giao"] for v in videos)
     cho_ds = [dict(e, co=e["tk"] in theo_ma) for e in cho.values()]
     if cam:
-        tt = "Chưa đọc được thư mục video đã edit trên Desktop — nếu macOS hỏi quyền, bấm Cho phép"
+        tt = "Chưa đọc được thư mục video đã edit: %s" % giao_dir
     elif het:
         tt = "Đã giao hết — có thể dọn"
     elif tam_dung:
@@ -280,7 +314,7 @@ def lo_info(ten):
         tt = "Đang làm"
     return {"ten": ten, "thu_muc": goc, "da_don": False, "trang_thai": tt, "da_giao_het": het, "so_video": len(videos),
             "khung": c.get("khung", "doc"), "cai_dat": cai_dat_lo(c), "giao_dir": giao_dir, "videos": videos,
-            "cho_canh": {"bat": cho_canh, "mo": mo, "canh": cho_ds}, "day_chuyen": chay, "tam_dung": tam_dung, "nhat_ky": nhat_ky(W),
+            "cho_canh": {"bat": cho_canh, "mo": mo, "canh": cho_ds, "dung_lai": _can_dung_lai(W, cho_ds, mo)}, "day_chuyen": chay or dp["chay"], "dieu_phoi": dp, "tam_dung": tam_dung, "nhat_ky": nhat_ky(W, 14),
             "dung_luong": {"goc": D["du"].get(goc + "/goc", 0), "lam_viec": D["du"].get(W, 0), "giao": D["du"].get(giao_dir, 0)}}
 
 
@@ -288,10 +322,14 @@ def canh_can_tao(los):
     """Gộp cảnh chờ của mọi lô theo mã TK, kèm tình trạng trên Sheet."""
     theo_tk, kq = {d["tk"]: d for d in D["kho"]}, {}
     for lo in los:
+        if lo.get("da_don"):                               # video đã giao + đã dọn: không còn chờ cảnh nào
+            continue
         for e in (lo.get("cho_canh") or {}).get("canh", []):
             d = theo_tk.get(e["tk"], {})
             x = kq.setdefault(e["tk"], {"tk": e["tk"], "ten": re.sub(r"\.mp4$", "", e["ten"]), "tu_khoa": d.get("tu_khoa") or e.get("tu_khoa", ""), "mo_ta": d.get("mo_ta") or e.get("mo_ta", ""),
-                                        "dong": d.get("dong"), "co_link": bool(d.get("link")), "co": e["co"], "can": []})
+                                        "dong": d.get("dong"), "co_link": bool(d.get("link")), "co": e["co"], "can": [], "goi_y": []})
+            if not x["goi_y"] and e.get("goi_y"):
+                x["goi_y"] = e["goi_y"]
             x["can"].append({"lo": lo["ten"], "clip": e["clip"], "giay": e["src_a"], "tam": e["tam"]})
     return sorted(kq.values(), key=lambda x: x["tk"])
 
@@ -310,23 +348,88 @@ def nguon_cua_lo():
 def ds_lo_info():
     """Thông tin mọi lô; một lô hỏng dữ liệu không làm sập cả trang."""
     kq, nguon = [], nguon_cua_lo()
+    hang_mau = sua_mau_hang()
     for t in ds_lo():
         try:
             x = lo_info(t)
         except Exception as e:                            # noqa: BLE001
-            x = {"ten": t, "thu_muc": os.path.join(LO, t), "da_don": False, "trang_thai": "Lỗi đọc lô: %s" % str(e)[:200], "da_giao_het": False,
+            x = {"ten": t, "thu_muc": os.path.join(LO, t), "da_don": False, "trang_thai": "Lỗi đọc thư mục video: %s" % str(e)[:200], "da_giao_het": False,
                  "so_video": 0, "khung": "doc", "cai_dat": {}, "giao_dir": "", "videos": [], "cho_canh": {"bat": False, "mo": False, "canh": []},
-                 "day_chuyen": False, "dung_luong": {"goc": 0, "lam_viec": 0, "giao": 0}}
+                 "day_chuyen": False, "dieu_phoi": {"chay": False, "viec": "", "ai": "", "cho_ban": "", "loi": [], "xong": False, "da_chay": False, "chua_ghi": [], "ai_da_lam": {}},
+                 "dung_luong": {"goc": 0, "lam_viec": 0, "giao": 0}}
         if x:
             x["nguon"] = x.get("nguon") or nguon.get(t)        # lô đã dọn giữ nguồn trong ho_so.json
+            if x["nguon"] and x["nguon"].get("link") and not x["nguon"].get("goc"):
+                x["nguon"] = dict(x["nguon"], goc=ten_goc(x["nguon"]["link"]))   # tên thư mục Drive bạn dán → tên thư mục khi giao
+            p = "%s/%s/lam-viec/kiemtra/tam_ngung.txt" % (LO, t)
+            x["tam_ngung"] = bool(x.get("dieu_phoi", {}).get("chay")) and os.path.exists(p)
+            x["xep_hang"] = not x.get("dieu_phoi", {}).get("chay") and os.path.exists("%s/%s/lam-viec/%s" % (LO, t, luot.DAU_HANG))
+            x["sua_mau"] = sua_mau_tt("%s/%s/lam-viec" % (LO, t))
+            x["sua_mau_duoc"] = bool(_sua_mau_clips("%s/%s/lam-viec" % (LO, t))) and not x.get("dieu_phoi", {}).get("chay")
+            x["sua_mau_cho"] = t in hang_mau
             kq.append(x)
+    # Thứ tự hiện = thứ tự máy làm, TỪ TRÊN XUỐNG (người dùng 04/12/2026): video thêm trước đứng trên — đúng thứ tự
+    # luot.hang_cho() gọi video kế tiếp. Trước đây xếp theo giờ sửa config.json nên video nào vừa được làm là đổi chỗ, nhìn như làm lung tung.
+    def luc_tao(x):
+        for p in ("%s/%s/lam-viec/clips.json" % (LO, x["ten"]), "%s/%s/lam-viec/config.json" % (LO, x["ten"]), "%s/%s/ho_so.json" % (DA_GIAO, x["ten"])):
+            try:
+                return os.path.getctime(p)
+            except OSError:
+                pass
+        return 0
+    tao = {x["ten"]: luc_tao(x) for x in kq}
+    kq.sort(key=lambda x: (tao[x["ten"]], x["ten"]))
     return kq
+
+
+_goc = {}
+
+
+def ten_goc(link):
+    """Tên thư mục Drive của link bạn đã dán (vd "[12vid]18/11/2026"): lấy từ danh sách link đã dán, không có thì hỏi Drive một lần."""
+    fid = gf.id_thu_muc(link or "")
+    if not fid:
+        return ""
+    for x in doc_json(LINK_P, []) or []:
+        if gf.id_thu_muc(x.get("link", "")) == fid and x.get("ten"):
+            return x["ten"]
+    if fid not in _goc:
+        try:
+            _goc[fid] = gf.ten_thu_muc(fid) if gf.trang_thai()["ok"] else ""
+        except Exception:                                 # noqa: BLE001 — không đọc được thì thôi, người dùng tự gõ tên
+            _goc[fid] = ""
+    return _goc[fid]
+
+
+TEN_VIEC = {"hang_doi": "Lấy video", "mo_khoa": "Cảnh", "don_nhom": "Dọn máy", "dong_bo_kho": "Kho cảnh", "dong_bo_nhac": "Kho nhạc",
+            "google": "Google", "giao": "Giao Drive", "don": "Dọn máy", "ai": "Kết nối AI", "dn": "Đăng nhập AI"}
+
+
+def nhat_ky_chung(los):
+    """MỘT danh sách nhật ký cho cả ứng dụng (khung Nhật ký ở đáy cửa sổ), cũ ở trên, mới ở dưới:
+    việc của máy và AI theo từng video (dây chuyền + điều phối) + các việc chạy nền do người dùng bấm (lấy video, giao Drive…)."""
+    kq = []
+    for lo in los:
+        if lo.get("da_don"):
+            continue
+        for e in nhat_ky("%s/%s/lam-viec" % (LO, lo["ten"]), 60):
+            kq.append({"gio": e["gio"], "nguon": lo["ten"], "chu": e["chu"], "loi": e["loi"]})
+    for k, v in VIEC.items():
+        loai = k.split(":")[0]
+        if loai in ("dn",):                                 # đăng nhập AI đã có dòng trạng thái riêng trong mục Kết nối AI
+            continue
+        nguon = TEN_VIEC.get(loai, loai) + (" " + k.split(":", 1)[1] if ":" in k and loai == "giao" else "")
+        for chu, gio in zip(v["log"][-80:], (v.get("gio") or [""] * len(v["log"]))[-80:]):
+            if chu.strip() and "Redirects are currently" not in chu:
+                kq.append({"gio": gio[:5] or "", "nguon": nguon, "chu": chu[:400], "loi": chu.startswith("✗") or "LOI" in chu or "LỖI" in chu})
+    kq.sort(key=lambda e: e["gio"])                         # sắp theo giờ (cùng giờ thì giữ thứ tự ghi)
+    return kq[-400:]
 
 
 def trang_thai():
     los = ds_lo_info()
-    return {"lo": los, "canh_can_tao": canh_can_tao(los), "google": D["google"], "cap_nhat": D["luc"], "viec": VIEC,
-            "hang_doi": hang_doi.doc(HANG_DOI), "link_kho": kho_tk.SHEET_URL, "link_ds": LINK_DS,
+    return {"lo": los, "nhat_ky_chung": nhat_ky_chung(los), "canh_can_tao": canh_can_tao(los), "google": D["google"], "cap_nhat": D["luc"], "viec": VIEC, "ai": ai_tom_tat(), "may": cai_dat_may(), "mau": mau_tom_tat(), "am": am_tom_tat(),
+            "hang_doi": hang_doi.doc(HANG_DOI), "hd_tam_dung": os.path.exists(HD_TAM), "link_da_dan": doc_json(LINK_P, []) or [], "link_kho": kho_tk.SHEET_URL, "link_ds": LINK_DS,
             "kho_may": {"canh": len(chi_muc()), "nhac": D["du"].get(NHAC, 0), "sfx": D["du"].get(SFX, 0)}}
 
 
@@ -337,7 +440,7 @@ def trong(p, goc):
 
 
 def duoc_xem(p):
-    return trong(p, HOME) or trong(p, LO) or os.path.realpath(p).startswith(DESKTOP + os.sep + GIAO_TEN)
+    return trong(p, HOME) or trong(p, LO) or trong(p, SFX) or os.path.realpath(p).startswith(DESKTOP + os.sep + GIAO_TEN)
 
 
 def giao_hop_le(giao_dir, goc_lo, ten):
@@ -345,33 +448,29 @@ def giao_hop_le(giao_dir, goc_lo, ten):
     thư mục lô — và không lô nào khác dùng chung (config.json sai / chép từ lô khác không được kéo theo thư mục lạ)."""
     r = os.path.realpath(giao_dir)
     rieng = (os.path.dirname(r) == DESKTOP and os.path.basename(r).startswith(GIAO_TEN)) or (r != os.path.realpath(goc_lo) and trong(r, goc_lo))
-    chung = [t for t in ds_lo() if t != ten and os.path.realpath((doc_json("%s/%s/lo/config.json" % (LO, t)) or {}).get("deliver") or "/-") == r]
+    chung = [t for t in ds_lo() if t != ten and os.path.realpath((doc_json("%s/%s/lam-viec/config.json" % (LO, t)) or {}).get("deliver") or "/-") == r]
     return rieng and not chung
 
 
 def vao_thung_rac(p):
-    """Đưa file/thư mục vào Thùng rác (lấy lại được). Không ghi được ~/.Trash thì nhờ Finder."""
-    rac = os.path.expanduser("~/.Trash"); dich = os.path.join(rac, os.path.basename(p))
-    if os.path.exists(dich):
-        goc, duoi = os.path.splitext(dich); dich = "%s %s%s" % (goc, time.strftime("%H.%M.%S"), duoi)
-    try:
-        shutil.move(p, dich)
-    except OSError:
-        q = p.replace("\\", "\\\\").replace('"', '\\"')
-        subprocess.run(["osascript", "-e", 'tell application "Finder" to delete (POSIX file "%s")' % q], check=True, capture_output=True, timeout=120)
+    """Đưa file/thư mục vào Thùng rác (lấy lại được)."""
+    may.thung_rac(p)
 
 
 def chay_nen(ten, ham, *a):
     with _khoa_viec:                                       # hai lần bấm sát nhau không được chạy đè
         if VIEC.get(ten, {}).get("dang"):
             return {"ok": False, "msg": "Việc này đang chạy rồi."}
-        v = VIEC[ten] = {"dang": True, "log": [], "ket_qua": ""}
+        v = VIEC[ten] = {"dang": True, "log": [], "gio": [], "ket_qua": ""}
+
+    def ghi(m):
+        v["log"].append(m); v["gio"].append(time.strftime("%H:%M:%S"))
 
     def lam():
         try:
-            ham(v["log"].append, *a); v["ket_qua"] = "ok"
+            ham(ghi, *a); v["ket_qua"] = "ok"
         except Exception as e:                            # noqa: BLE001 — báo lỗi lên trang thay vì chết thread
-            v["log"].append("✗ " + str(e)); v["ket_qua"] = "loi"
+            ghi("✗ " + str(e)); v["ket_qua"] = "loi"
         v["dang"] = False
     threading.Thread(target=lam, daemon=True, name=ten).start()
     return {"ok": True, "msg": "Đã bắt đầu."}
@@ -384,18 +483,18 @@ def don_lo(ghi, ten):
     lam_moi_giao()                                        # đọc lại thư mục giao ngay lúc bấm, không dựa vào bản đệm
     info = lo_info(ten)
     if not info or info.get("da_don"):
-        raise RuntimeError("Lô này đã dọn rồi.")
-    goc = info["thu_muc"]; W = goc + "/lo"; giao_dir = info["giao_dir"]
+        raise RuntimeError("Video này đã dọn rồi.")
+    goc = info["thu_muc"]; W = goc + "/lam-viec"; giao_dir = info["giao_dir"]
     log_dc = W + "/kiemtra/dc/day_chuyen.log"
     if os.path.realpath(W) in day_chuyen_dang_chay(moi=True) or (os.path.exists(log_dc) and time.time() - os.path.getmtime(log_dc) < 90):
-        raise RuntimeError("Dây chuyền của lô đang chạy (hoặc vừa chạy trong 90 giây qua) — chưa dọn được.")
+        raise RuntimeError("Video này đang chạy (hoặc vừa chạy trong 90 giây qua) — chưa dọn được.")
     if not info["videos"] or not info["da_giao_het"]:      # không dựa vào việc nút trên trang bị khoá
-        raise RuntimeError("KHÔNG dọn — lô chưa có video, hoặc còn video chưa giao lên Drive.")
+        raise RuntimeError("KHÔNG dọn — video này chưa giao lên Drive.")
     if not giao_hop_le(giao_dir, goc, ten):
-        raise RuntimeError("KHÔNG dọn — thư mục giao lạ hoặc dùng chung với lô khác: %s" % giao_dir)
+        raise RuntimeError("KHÔNG dọn — thư mục giao lạ hoặc dùng chung với video khác: %s" % giao_dir)
     if (D["giao"].get(giao_dir) or {}).get("cam"):
-        raise RuntimeError("Chưa đọc được thư mục video đã edit trên Desktop — bấm Cho phép khi macOS hỏi quyền rồi bấm lại nút này.")
-    hs = goc + "/ho_so"; os.makedirs(hs + "/bia", exist_ok=True); os.makedirs(hs + "/bt", exist_ok=True); os.makedirs(hs + "/khung", exist_ok=True)
+        raise RuntimeError("Chưa đọc được thư mục video đã edit: %s" % giao_dir)
+    hs = "%s/%s" % (DA_GIAO, ten); os.makedirs(hs + "/bia", exist_ok=True); os.makedirs(hs + "/bt", exist_ok=True); os.makedirs(hs + "/khung", exist_ok=True)
     for v in info["videos"]:
         for c in v["canh"]:                               # dải khung của cảnh đã dùng: chép vào hồ sơ, cảnh tải về thì đi cùng lô
             khung = "%s/canh/khung/%s.jpg" % (W, c["so"])
@@ -422,14 +521,25 @@ def don_lo(ghi, ten):
                "cho_canh": info["cho_canh"], "giao_dir": "", "dung_luong": {"goc": 0, "lam_viec": 0, "giao": 0}, "day_chuyen": False,
                "nguon": nguon_cua_lo().get(ten)},
               open(hs + "/ho_so.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    ghi("Đã lưu hồ sơ nhỏ vào %s" % hs)
-    gom = "%s/da-don-%s-%s" % (goc, ten, time.strftime("%Y%m%d_%H%M%S")); os.makedirs(gom)   # gom một chỗ rồi đưa cả thư mục vào Thùng rác
-    for p, ten_moi in ((goc + "/goc", "video-goc"), (W, "file-lam-viec"), (giao_dir, "video-da-edit")):
-        if os.path.isdir(p):
-            shutil.move(p, os.path.join(gom, ten_moi))
-    vao_thung_rac(gom)
+    may.cap_quyen(goc)
+    try:
+        try:
+            vao_thung_rac(goc)                            # CẢ thư mục của video (gốc + file làm việc + bản đã dựng) → Thùng rác, không để sót gì
+        except OSError:
+            # file do GPT (Codex) tạo trong "hộp cát" thuộc tài khoản khác nên máy không xoá được: nhờ chính Codex mở quyền rồi thử lại
+            if not (may.WIN and nao.tim_lenh("codex")):
+                raise
+            ghi("Có file do GPT tạo mà máy chưa được phép xoá — đang nhờ GPT mở quyền (khoảng 1 phút)…")
+            nguoi = ("%s\\%s" % (os.environ.get("USERDOMAIN", ""), os.environ.get("USERNAME", ""))).strip("\\")
+            nao.tac_tu("codex", 'Chạy đúng MỘT lệnh sau trong thư mục hiện tại rồi báo kết quả, không làm gì khác:\n'
+                                'icacls . /grant "%s:(OI)(CI)F" /T /C /Q\n' % nguoi, goc)
+            vao_thung_rac(goc)
+    except OSError as e:
+        shutil.rmtree(hs, ignore_errors=True)             # chưa dọn được: bỏ hồ sơ vừa ghi để video vẫn hiện là "chưa dọn"
+        raise RuntimeError("Chưa đưa được thư mục “%s” vào Thùng rác (%s). Đóng mọi cửa sổ đang mở file trong thư mục đó rồi bấm lại." % (ten, str(e)[:120]))
+    hang_doi.sua(HANG_DOI, lambda muc: muc.__setitem__(slice(None), [m for m in muc if m.get("lo") != ten]))
     lam_moi_du()
-    ghi("Đã đưa video gốc, file trung gian và video đã edit (%.1f GB) vào Thùng rác: “%s”. Đổ Thùng rác thì ổ đĩa mới thật sự trống." % (gb, os.path.basename(gom)))
+    ghi("Đã đưa cả thư mục “%s” (%.1f GB: video gốc, file làm việc, video đã dựng) vào Thùng rác. Đổ Thùng rác thì ổ đĩa mới thật sự trống." % (ten, gb))
 
 
 _khoa_don = threading.Lock()                             # nút dọn từng lô và nút dọn cả thư mục Drive không chạy đè lên nhau
@@ -451,7 +561,7 @@ def don_nhom(ghi, ds):
         except Exception as e:                            # noqa: BLE001 — ghi lý do rồi làm tiếp lô sau
             ghi("✗ %s" % e); loi += 1
     if loi:
-        raise RuntimeError("%d lô chưa dọn được — xem lý do ở trên." % loi)
+        raise RuntimeError("%d video chưa dọn được — xem lý do ở trên." % loi)
 
 
 # ------------------------------------------------------------------ kho trên máy
@@ -509,7 +619,7 @@ def api_kho_xoa(d):
     if x is None:
         return {"ok": False, "msg": "File này không thuộc danh sách kho."}
     if x["ban"]:
-        return {"ok": False, "msg": "File đang được một lô chưa giao xong dùng — giao xong lô đó rồi mới xoá được."}
+        return {"ok": False, "msg": "File đang được một video chưa giao xong dùng — giao xong video đó rồi mới xoá được."}
     vao_thung_rac(p)
     return {"ok": True, "msg": "Đã đưa “%s” vào Thùng rác." % os.path.basename(ten)}
 
@@ -523,14 +633,32 @@ def da_co():
         if fid:
             kq[fid] = "đã có trên sheet" + (" (đã edit)" if len(r) > 4 and r[4].strip() else " (chưa có link edit)")
     for ten in ds_lo():
-        W = "%s/%s/lo" % (LO, ten)
+        W = "%s/%s/lam-viec" % (LO, ten)
         for f in (doc_json(W + "/clips.json") or {}).values():
-            kq[f] = "đang ở lô " + ten
-        for v in (doc_json("%s/%s/ho_so/ho_so.json" % (LO, ten)) or {}).get("videos", []):
-            kq[v["mvi"]] = "đã làm ở lô " + ten
+            kq[f] = "đang làm (" + ten + ")"
+        for v in (doc_json("%s/%s/ho_so.json" % (DA_GIAO, ten)) or {}).get("videos", []):
+            kq[v["mvi"]] = "đã làm và giao rồi (" + ten + ")"
     for m in hang_doi.doc(HANG_DOI):
         kq[m["id"]] = "đang trong hàng đợi"
+        if m.get("duong_dan"):
+            kq[os.path.basename(m["duong_dan"])] = "đang trong hàng đợi"
     return kq
+
+
+LINK_P = HOME + "/link_da_dan.json"                        # các link Drive / Sheet đã dán vào ô lấy video (mới nhất trước)
+
+
+def luu_link(link, ten, so):
+    ds = [x for x in (doc_json(LINK_P, []) or []) if x.get("link") != link]
+    ds.insert(0, {"link": link, "ten": ten, "so": so, "luc": time.strftime("%d/%m/%Y %H:%M")})
+    json.dump(ds[:40], open(LINK_P, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    _dem.pop("link", None)
+
+
+def api_link_bo(d):
+    ds = [x for x in (doc_json(LINK_P, []) or []) if x.get("link") != d.get("link")]
+    json.dump(ds, open(LINK_P, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    return {"ok": True, "msg": ""}
 
 
 def api_doc_nguon(d):
@@ -560,6 +688,10 @@ def api_doc_nguon(d):
     for x in ds:
         x["da_lam"] = co.get(x["id"]) or co.get(x["ten"]) or ("nằm trong thư mục done" if "done" in x["thu_muc"].lower().split("/") else "")
         x["ngang"] = x["rong"] > x["cao"]
+    try:
+        luu_link(link, ten, len(ds))
+    except OSError:
+        pass
     return {"ok": True, "ten": ten, "ds": ds, "msg": "%d video, %d chưa làm." % (len(ds), sum(1 for x in ds if not x["da_lam"]))}
 
 
@@ -569,16 +701,23 @@ def api_them_hang_doi(d):
         for x in d.get("ds", []):
             fid = str(x.get("id") or "")
             ten = os.path.basename(str(x.get("ten") or "").replace("\\", "/")).strip()   # tên file trên Drive có thể chứa "/" hay ".." -> chỉ giữ tên
-            if re.fullmatch(r"[\w-]{20,}", fid) and ten.strip(".") and fid not in co:
-                muc.append(dict(id=fid, ten=ten, thu_muc=str(x.get("thu_muc", "")), dai=x.get("dai", 0), ngang=bool(x.get("ngang")), nguon=str(d.get("nguon", "")),
+            tep_may = str(x.get("duong_dan") or "")
+            if tep_may and not (fid.startswith("tep-") and os.path.isfile(tep_may) and tep_may.lower().endswith((".mp4", ".mov"))):
+                continue                                   # file trên máy: phải còn đó và là video
+            if (tep_may or re.fullmatch(r"[\w-]{20,}", fid)) and ten.strip(".") and fid not in co:
+                muc.append(dict(id=fid, ten=ten, thu_muc=str(x.get("thu_muc", "")), dai=x.get("dai", 0),
+                                ngang=bool(x.get("ngang")) if x.get("rong") or tep_may else None,   # None = chưa biết chiều quay (Drive công khai): xem sau khi tải
+                                nguon=str(d.get("nguon", "")), duong_dan=tep_may,
                                 them_luc=time.strftime("%d/%m %H:%M"), trang_thai="cho", lo="", loi=""))
                 co.add(fid); n += 1
         return n
     n = hang_doi.sua(HANG_DOI, them)
     if not n:
         return {"ok": False, "msg": "Không có video mới để thêm."}
-    chay_nen("hang_doi", chay_script, [gf.PYGF, S + "/chuan_bi_lo.py"])
-    return {"ok": True, "msg": "Đã thêm %d video. Máy đang tải về và chuyển giọng nói thành chữ; xong thì nhắn Claude “làm hàng đợi”." % n}
+    if os.path.exists(HD_TAM):
+        return {"ok": True, "msg": "Đã thêm %d video. Khâu lấy video đang TẠM DỪNG — bấm ▶ Lấy tiếp ở bảng bên dưới." % n}
+    chay_nen("hang_doi", lam_hang_doi)
+    return {"ok": True, "msg": "Đã thêm %d video. Máy đang lấy video và chuyển giọng nói thành chữ%s." % (n, "; xong sẽ tự chạy biên tập" if cai_dat_may()["tu_chay"] else "; xong thì bấm ▶ Chạy ở bảng bên dưới")}
 
 
 def api_hang_doi_bo(d):
@@ -587,13 +726,20 @@ def api_hang_doi_bo(d):
         muc[:] = [m for m in muc if not (m["id"] == d.get("id") and m["trang_thai"] in ("cho", "loi", "san_sang"))]
         return truoc - len(muc)
     da_bo = hang_doi.sua(HANG_DOI, bo)
-    return {"ok": bool(da_bo), "msg": "Đã bỏ khỏi hàng đợi (file đã tải, nếu có, vẫn nằm trong thư mục lô)." if da_bo else "Mục đang chạy, chưa bỏ được."}
+    return {"ok": bool(da_bo), "msg": "Đã bỏ khỏi hàng đợi." if da_bo else "Mục đang chạy, chưa bỏ được."}
 
 
-def chay_script(ghi, lenh):
+HD_TAM = os.path.join(LO, "hang_doi_tam_dung.txt")          # có file này = người dùng đang tạm dừng khâu lấy video
+_HD = {"p": None, "ngat": False}
+
+
+def chay_script(ghi, lenh, them_env=None, giu=None):
     """Chạy một script của skill, đưa từng dòng in ra lên trang."""
-    p = subprocess.Popen(lenh, cwd=S, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=dict(os.environ, BTD_LO=LO),
-                         start_new_session=True)            # đóng cửa sổ app thì script vẫn chạy nốt (script tự bỏ qua lỗi in ra)
+    p = subprocess.Popen(lenh, cwd=S, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
+                         env=dict(os.environ, BTD_LO=LO, **(them_env or {})), creationflags=may.KHONG_CUA_SO,
+                         start_new_session=not may.WIN)     # đóng cửa sổ app thì script vẫn chạy nốt (script tự bỏ qua lỗi in ra)
+    if giu is not None:
+        giu["p"] = p
     for l in p.stdout:
         if l.strip() and "FutureWarning" not in l and "warnings.warn" not in l and "Redirects are currently" not in l:
             ghi(l.rstrip()[:300])
@@ -601,29 +747,951 @@ def chay_script(ghi, lenh):
         raise RuntimeError("script dừng với mã %d" % p.returncode)
 
 
+def lam_hang_doi(ghi):
+    """Chuẩn bị lô từ hàng đợi; xong thì (nếu bật "tự chạy") gọi bộ điều phối cho các lô vừa sẵn sàng."""
+    if os.path.exists(HD_TAM):
+        ghi("Khâu lấy video đang tạm dừng — bấm ▶ Lấy tiếp."); return
+    _HD["ngat"] = False
+    try:
+        chay_script(ghi, [may.PY, S + "/chuan_bi_lo.py"], giu=_HD)
+    except RuntimeError:
+        if _HD["ngat"]:                                    # người dùng bấm Tạm dừng / Dừng: không phải lỗi
+            ghi("Đã dừng lấy video theo lệnh của bạn."); return
+        raise
+    if not cai_dat_may()["tu_chay"]:
+        return
+    for ten in sorted({m["lo"] for m in hang_doi.doc(HANG_DOI) if m.get("lo") and m["trang_thai"] == "san_sang"}):
+        W = "%s/%s/lam-viec" % (LO, ten)
+        if os.path.exists(W + "/config.json") and not os.path.exists(W + "/kiemtra/dp/trang_thai.json"):
+            ghi(api_chay_lo({"lo": ten})["msg"])
+
+
+# ------------------------------------------------------------------ chạy / dừng lô, cảnh, giao
+def _W(d):
+    ten = str(d.get("lo") or "")
+    W = "%s/%s/lam-viec" % (LO, ten)
+    if ten not in ds_lo() or not os.path.exists(W + "/config.json"):
+        raise RuntimeError("Không có video này (hoặc đã dọn).")
+    return ten, W
+
+
+def _hd_dang_chay():
+    """chuan_bi_lo.py còn giữ khoá hàng đợi không."""
+    try:
+        with open(HANG_DOI + ".lock", "a") as f:
+            may.khoa(f, cho=False)
+        return False
+    except BlockingIOError:
+        return True
+    except OSError:
+        return False
+
+
+def api_hang_doi_dung(d):
+    """Khâu LẤY VIDEO (tải về + chuyển giọng thành chữ): Tạm dừng (giữ danh sách, video đã tải không phải tải lại) hoặc Dừng hẳn (bo=True:
+    bỏ mọi video chưa lấy xong khỏi danh sách). Video đã "sẵn sàng" không bị đụng tới."""
+    bo = bool(d.get("bo"))
+    _HD["ngat"] = True
+    if _hd_dang_chay():
+        p = _HD.get("p")
+        may.dung_cay(p.pid if p is not None and p.poll() is None else may.pid_that(HANG_DOI + ".pid"))
+        for _ in range(40):
+            if not _hd_dang_chay():
+                break
+            time.sleep(0.25)
+        else:
+            return {"ok": False, "msg": "Chưa dừng được khâu lấy video — thử lại sau vài giây."}
+    if not bo:
+        open(HD_TAM, "w", encoding="utf-8").write(time.strftime("%H:%M %d/%m"))
+    elif os.path.exists(HD_TAM):
+        os.remove(HD_TAM)
+    tam, xoa = os.path.join(LO, "_tai"), []
+
+    def sua(muc):
+        n = 0
+        for m in list(muc):
+            do = m["trang_thai"] in ("dang_tai", "da_tai", "dang_chu")
+            if not (do or m["trang_thai"] == "cho"):
+                continue
+            lo = m.get("lo")
+            if do and lo:
+                goc = os.path.join(LO, lo, "goc", os.path.basename(m["ten"]))
+                if not bo and m["trang_thai"] != "dang_tai" and os.path.isfile(goc):   # đã tải xong: cất lại, lần sau khỏi tải
+                    cho = os.path.join(tam, m["id"][:40]); os.makedirs(cho, exist_ok=True)
+                    shutil.move(goc, os.path.join(cho, os.path.basename(goc))); m["da_tai"] = os.path.join(cho, os.path.basename(goc))
+                xoa.append(lo)
+            if bo:
+                if m.get("da_tai") and os.path.dirname(os.path.dirname(os.path.abspath(m["da_tai"]))) == os.path.abspath(tam):
+                    shutil.rmtree(os.path.dirname(m["da_tai"]), ignore_errors=True)
+                muc.remove(m)
+            else:
+                m.update(trang_thai="cho", lo="", loi="")
+            n += 1
+        return n
+    n = hang_doi.sua(HANG_DOI, sua)
+    giu = {m.get("lo") for m in hang_doi.doc(HANG_DOI)}
+    for lo in xoa:                                         # thư mục video làm dở (chưa có chữ, chưa chạy gì) → bỏ, lần sau tạo lại sạch
+        p = os.path.join(LO, lo)
+        if lo and lo not in giu and os.path.isdir(p) and not os.path.exists(p + "/lam-viec/kiemtra/dp"):
+            shutil.rmtree(p, ignore_errors=True)
+    _dem.pop("ps", None)
+    return {"ok": True, "msg": ("Đã dừng lấy video và bỏ %d video chưa lấy khỏi danh sách." % n) if bo
+            else "Đã tạm dừng lấy video (%d video còn chờ). Bấm ▶ Lấy tiếp để làm tiếp." % n}
+
+
+def api_hang_doi_tiep(_d):
+    if os.path.exists(HD_TAM):
+        os.remove(HD_TAM)
+    if not any(m["trang_thai"] == "cho" for m in hang_doi.doc(HANG_DOI)):
+        return {"ok": False, "msg": "Không còn video nào chờ lấy."}
+    r = chay_nen("hang_doi", lam_hang_doi)
+    return {"ok": True, "msg": "Đang lấy tiếp các video còn chờ." if r["ok"] else "Khâu lấy video đang chạy rồi."}
+
+
+def api_tam_ngung_lo(d):
+    """TẠM DỪNG một video đang chạy: mọi tiến trình của nó đứng yên (không chiếm CPU), bấm Tiếp tục thì chạy tiếp đúng chỗ đang dở."""
+    ten, W = _W(d)
+    dau = W + "/kiemtra/tam_ngung.txt"
+    pids = [may.pid_that("%s/kiemtra/dc/pid_%s.txt" % (W, k)) for k in ("dieu_phoi", "day_chuyen")]
+    if d.get("tiep"):
+        if os.path.exists(dau):
+            for pid in reversed(pids):
+                may.ngung_cay(pid, tiep=True)
+            os.remove(dau)
+        return {"ok": True, "msg": "Video %s chạy tiếp từ chỗ đang dở." % ten}
+    if os.path.exists(dau):
+        return {"ok": True, "msg": "Video %s đang tạm dừng rồi." % ten}
+    if not may.tien_trinh_song(pids[0]):
+        return {"ok": False, "msg": "Video %s không chạy nên không có gì để tạm dừng." % ten}
+    for pid in pids:
+        may.ngung_cay(pid)
+    open(dau, "w", encoding="utf-8").write(time.strftime("%H:%M %d/%m"))
+    return {"ok": True, "msg": "Đã tạm dừng video %s — máy không làm gì cho video này cho tới khi bạn bấm ▶ Tiếp tục." % ten}
+
+
+def api_chay_lo(d):
+    ten, W = _W(d)
+    if os.path.exists(W + "/kiemtra/tam_ngung.txt"):
+        return api_tam_ngung_lo({"lo": ten, "tiep": True})
+    if may.tien_trinh_song(may.pid_that(W + "/kiemtra/dc/pid_dieu_phoi.txt")):
+        return {"ok": False, "msg": "Video %s đang chạy rồi." % ten}
+    if (sua_mau_tt(W) or {}).get("chay"):
+        return {"ok": False, "msg": "Video %s đang được sửa màu — chờ xong (vài phút) rồi bấm lại." % ten}
+    if os.path.exists(W + "/" + luot.DAU_HANG) and luot.dang_lam(tru=ten):
+        return {"ok": True, "msg": "Video %s đang xếp hàng rồi — tới lượt sẽ tự chạy." % ten}
+    if os.path.exists(W + "/kiemtra/tam_dung.txt"):
+        os.remove(W + "/kiemtra/tam_dung.txt")
+    os.makedirs(W + "/kiemtra/dp", exist_ok=True)
+    if not d.get("giu_loi"):                               # bấm ▶ Chạy = làm lại cả video lỗi (30/11/2026: bấm Chạy mà dấu "AI hỏng 2 lần" còn đó
+        api_thu_lai({"lo": ten})                           # nên máy bỏ qua ngay, người dùng tưởng Chạy không có tác dụng)
+    may.dung_cay(may.pid_that(W + "/kiemtra/dc/pid_day_chuyen.txt"))   # dây chuyền cũ còn sót (bộ điều phối đã tắt) → bật lại cho sạch
+    with _khoa_chay:
+        dang = luot.dang_lam(tru=ten) if cai_dat_may().get("tung_video", True) else []
+        if dang:                                           # MỖI LÚC MỘT VIDEO: video khác đang làm → chỉ xếp hàng, không bật tiến trình nào
+            luot.xep(ten)
+            return {"ok": True, "msg": "Video %s đã xếp hàng — đang làm %s, tới lượt sẽ tự chạy." % (ten, dang[0])}
+        luot.bo_xep(ten)
+        luot.bat(ten)
+    return {"ok": True, "msg": "Đã bắt đầu chạy video %s (máy + AI). Đóng ứng dụng thì máy vẫn chạy tiếp." % ten}
+
+
+_khoa_chay = threading.Lock()
+
+
+def lam_xep_hang():
+    """Vài giây một lần: không còn video nào đang làm mà hàng còn video → bật video kế tiếp (phòng khi video đang làm bị bấm Dừng)."""
+    try:
+        with _khoa_chay:
+            luot.goi_ke_tiep()
+    except Exception:                                      # noqa: BLE001
+        pass
+    try:
+        lam_sua_mau_hang()
+    except Exception:                                      # noqa: BLE001
+        pass
+
+
+def api_dung_lo(d):
+    ten, W = _W(d)
+    luot.bo_xep(ten)                                       # đang xếp hàng thì rời hàng
+    api_mau_bo_hang({"lo": ten})                           # đang chờ sửa màu thì rời hàng sửa màu
+    for k in ("dieu_phoi", "day_chuyen", "sua_mau"):
+        may.dung_cay(may.pid_that("%s/kiemtra/dc/pid_%s.txt" % (W, k)))
+    open(W + "/kiemtra/tam_dung.txt", "w", encoding="utf-8").write("bạn bấm Dừng lúc %s" % time.strftime("%H:%M %d/%m"))
+    if os.path.exists(W + "/kiemtra/tam_ngung.txt"):
+        os.remove(W + "/kiemtra/tam_ngung.txt")
+    _dem.pop("ps", None)
+    return {"ok": True, "msg": "Đã dừng video %s. Bấm Chạy để làm tiếp từ chỗ đang dở." % ten}
+
+
+def api_thu_lai(d):
+    """Xoá dấu lỗi của lô (AI hỏng, bước máy lỗi) để lần Chạy tới làm lại các video đó."""
+    ten, W = _W(d)
+    n = 0
+    for thu_muc, mau in ((W + "/kiemtra/dp", r"(bt_hong|xl_hong|bt_dem|xl_dem|sua_dem)_\d+\.txt"), (W + "/kiemtra/dc", r"\w+_loi_\d+\.done")):
+        for f in os.listdir(thu_muc) if os.path.isdir(thu_muc) else []:
+            if re.fullmatch(mau, f):
+                os.remove(os.path.join(thu_muc, f)); n += 1
+    return {"ok": True, "msg": "Đã xoá %d dấu lỗi của video %s — bấm Chạy để làm lại." % (n, ten)}
+
+
+def _can_dung_lai(W, cho_ds, mo):
+    """Các video ĐÃ DỰNG (bằng cảnh tạm / bỏ khe) mà nay cảnh thật đã có link → dựng lại được. Dấu: video có cảnh chờ đã có link,
+    đã có kiemtra/dc/dung_N.done, và lô đang khoá chờ cảnh (hoặc mới mở khoá sau lần dựng đó)."""
+    kq = set()
+    for c in cho_ds:
+        d = "%s/kiemtra/dc/dung_%s.done" % (W, c.get("clip"))
+        if c.get("co") and os.path.exists(d) and (not mo or os.path.getmtime(W + "/kiemtra/canh_du.done") > os.path.getmtime(d)):
+            kq.add(int(c["clip"]))
+    return sorted(kq)
+
+
+def dung_lai(ghi, ten, W):
+    """Tải cảnh mới về + mở khoá, xoá dấu "đã dựng" của các video có cảnh mới, rồi chạy lô: máy ghép cảnh thật vào và dựng lại."""
+    cho = doc_json(W + "/kiemtra/canh_cho.json", {}) or {}
+    clips = sorted({int(c["clip"]) for c in cho.values() if os.path.exists("%s/kiemtra/dc/dung_%s.done" % (W, c.get("clip")))})
+    if not clips:
+        ghi("Không có video nào cần dựng lại."); return
+    chay_script(ghi, [may.PY, S + "/dong_bo_kho.py", "--mo-khoa"], {"DSV_BATCH": W})
+    if not os.path.exists(W + "/kiemtra/canh_du.done"):
+        ghi("Chưa dựng lại: vẫn còn cảnh chưa có link (hoặc link tải lỗi) — xem dòng báo ở trên."); return
+    for n in clips:
+        for f in ("dung_%d.done" % n, "dung_loi_%d.done" % n):
+            if os.path.exists("%s/kiemtra/dc/%s" % (W, f)):
+                os.remove("%s/kiemtra/dc/%s" % (W, f))
+    ghi("Dựng lại video %s với cảnh mới: %s" % (", ".join(map(str, clips)), api_chay_lo({"lo": ten})["msg"]))
+
+
+def api_dung_lai(d):
+    ten, W = _W(d)
+    if may.tien_trinh_song(may.pid_that(W + "/kiemtra/dc/pid_dieu_phoi.txt")):
+        return {"ok": False, "msg": "Video %s đang chạy — chờ xong rồi bấm lại." % ten}
+    return chay_nen("mo_khoa", dung_lai, ten, W)
+
+
+def mo_khoa_nhom(ghi, ds, tam):
+    """Người dùng báo đã tạo xong cảnh: với từng video đang dừng chờ cảnh — tải cảnh mới về, mở khoá, rồi cho chạy tiếp các bước sau
+    (dựng). Video nào còn cảnh chưa có link thì báo rõ và vẫn dừng (trừ khi tam=True: dựng bằng cảnh tạm)."""
+    xong = con = 0
+    for ten in ds:
+        W = "%s/%s/lam-viec" % (LO, ten)
+        ghi("— %s" % ten)
+        try:
+            if os.path.exists(W + "/kiemtra/canh_thieu_chua_ghi.json"):   # cảnh thiếu chưa ghi được lên Sheet (lúc đó chưa đăng nhập Google): ghi nốt
+                chay_script(ghi, [may.PY, S + "/gom_canh_thieu.py"], {"DSV_BATCH": W})
+        except RuntimeError as e:
+            ghi("✗ %s" % e)
+        try:
+            chay_script(ghi, [may.PY, S + "/dong_bo_kho.py", "--mo-khoa"] + (["--thieu-van-dung"] if tam else []), {"DSV_BATCH": W})
+        except RuntimeError as e:
+            ghi("✗ %s" % e)
+        if not os.path.exists(W + "/kiemtra/canh_du.done"):
+            con += 1
+            continue
+        xong += 1
+        if not may.tien_trinh_song(may.pid_that(W + "/kiemtra/dc/pid_dieu_phoi.txt")):   # bộ điều phối của video đã tắt (dừng tay / tắt máy): bật lại để dựng
+            ghi(api_chay_lo({"lo": ten})["msg"])
+    ghi("Xong: %d video chạy tiếp sang bước dựng%s." % (xong, ", %d video CÒN THIẾU CẢNH nên vẫn dừng — dán link cảnh vào Kho Thần Kinh rồi bấm lại, hoặc bấm “Dựng bằng cảnh tạm”" % con if con else ""))
+
+
+def api_mo_khoa_nhom(d):
+    ds = [t for t in (d.get("los") or []) if t in ds_lo() and os.path.exists("%s/%s/lam-viec/config.json" % (LO, t))]
+    if not ds:
+        return {"ok": False, "msg": "Không có video nào đang chờ cảnh."}
+    return chay_nen("mo_khoa", mo_khoa_nhom, ds, bool(d.get("tam")))
+
+
+def api_canh_dung_san(d):
+    """Cảnh máy báo THIẾU nhưng kho đã có cảnh dùng được: người dùng chọn một cảnh gợi ý → các khe đang chờ cảnh mới đó dùng
+    luôn cảnh có sẵn (bỏ khỏi danh sách chờ tạo); dòng trên Kho Thần Kinh (chưa có link) ghi chú "không cần tạo"."""
+    tk_thieu, so = str(d.get("tk") or ""), str(d.get("so") or "")
+    if not so or not tk_thieu:
+        return {"ok": False, "msg": "Thiếu thông tin cảnh."}
+    sua, ten_cs = 0, ""
+    for c in d.get("can") or []:
+        ten, W = _W({"lo": c.get("lo")})
+        n, giay = int(c.get("clip") or 1), float(c.get("giay") or 0)
+        p = "%s/bt/clip%d.json" % (W, n)
+        bt = doc_json(p)
+        if not bt:
+            continue
+        for s in bt.get("slots", []):
+            if s.get("thieu") and abs(float(s.get("src_a", -1)) - giay) < 0.06:
+                g = next((x for x in s.get("goi_y") or [] if str(x.get("so")) == so), {"so": so})
+                ten_cs = g.get("ten", "")
+                s["clip"] = so; s["khop"] = {"so": so, "tk": g.get("tk", ""), "ten": ten_cs, "diem": g.get("diem"), "nguoi_chon": True}
+                s.pop("thieu", None); s.pop("goi_y", None); sua += 1
+        json.dump(bt, open(p + ".tam", "w", encoding="utf-8"), ensure_ascii=False, indent=1); os.replace(p + ".tam", p)
+        pc = W + "/kiemtra/canh_cho.json"
+        cho = doc_json(pc, {}) or {}
+        cho = {k: v for k, v in cho.items() if not (int(v.get("clip", 0)) == n and abs(float(v.get("src_a", -1)) - giay) < 0.06)}
+        json.dump(cho, open(pc, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    if not sua:
+        return {"ok": False, "msg": "Không tìm thấy khe nào đang chờ cảnh này."}
+    con_can = any(e.get("tk") == tk_thieu for l in ds_lo() for e in (doc_json("%s/%s/lam-viec/kiemtra/canh_cho.json" % (LO, l), {}) or {}).values())
+    ghi_chu = ""
+    if not con_can:                                        # không video nào còn chờ dòng này: ghi chú trên Sheet để khỏi tạo thừa
+        try:
+            hang = kho_tk.tu_hang(gf.doc_vung(kho_tk.SHEET_ID, kho_tk.VUNG))
+            r = next((x for x in hang if x["tk"] == tk_thieu and not x["link"]), None)
+            if r:
+                gf.ghi_vung(kho_tk.SHEET_ID, "'%s'!I%d" % (kho_tk.TAB, r["dong"]), [["Không cần tạo – đã dùng cảnh có sẵn %s %s (%s)" % (so, ten_cs, time.strftime("%d/%m/%Y"))]])
+                ghi_chu = " Đã ghi chú dòng %s trên Kho Thần Kinh là không cần tạo." % tk_thieu
+        except Exception as e:                            # noqa: BLE001
+            ghi_chu = " (Chưa ghi chú được lên Sheet: %s)" % str(e)[:100]
+    _dem.clear()
+    return {"ok": True, "msg": "Đã dùng cảnh có sẵn %s cho %d khe.%s" % (so, sua, ghi_chu)}
+
+
+def api_mo_khoa(d):
+    ten, W = _W(d)
+    lenh = [may.PY, S + "/dong_bo_kho.py", "--mo-khoa"] + (["--thieu-van-dung"] if d.get("tam") else [])
+    return chay_nen("mo_khoa", chay_script, lenh, {"DSV_BATCH": W})
+
+
+def giao_lo(ghi, W, thu_muc, ghi_chu, ds):
+    gf.can_dang_nhap("giao video lên Drive")
+    for n in ds:
+        ghi("— video %s" % n)
+        chay_script(ghi, [may.PY, S + "/giao_drive.py", str(n), "--thu-muc", thu_muc, "--ghi-chu", ghi_chu], {"DSV_BATCH": W})
+        try:
+            chay_script(ghi, [may.PY, S + "/cong_lan_dung.py", str(n)], {"DSV_BATCH": W})
+        except RuntimeError as e:                          # cộng số lần dùng lỗi không làm hỏng việc giao
+            ghi("  (chưa cộng được số lần dùng cảnh: %s)" % e)
+
+
+def api_giao(d):
+    ten, W = _W(d)
+    thu_muc, ghi_chu = str(d.get("thu_muc") or "").strip(), str(d.get("ghi_chu") or "").strip()
+    thu_muc = thu_muc or ten_goc((nguon_cua_lo().get(ten) or {}).get("link", ""))   # mặc định: tên thư mục Drive của link video gốc
+    ghi_chu = ghi_chu or thu_muc
+    if not thu_muc or not ghi_chu:
+        return {"ok": False, "msg": "Cần tên thư mục trên Drive và ghi chú cho sheet."}
+    tt = gf.trang_thai()
+    if not tt["ok"]:
+        return {"ok": False, "msg": "Chưa đăng nhập Google — mở Cài đặt → Đăng nhập Google rồi giao lại."}
+    if tt.get("dich_vu"):
+        return {"ok": False, "msg": "Chưa giao được: ứng dụng đang dùng “tài khoản máy” — loại này Google không cho tải video lên Drive. "
+                                    "Mở Cài đặt → Kết nối Google → Đăng nhập Google bằng Gmail của bạn rồi giao lại."}
+    da = set(open(W + "/kiemtra/da_giao_drive.txt").read().split()) if os.path.exists(W + "/kiemtra/da_giao_drive.txt") else set()
+    ds = [str(n) for n in (d.get("ds") or sorted(int(k) for k in doc_json(W + "/clips.json", {})))
+          if os.path.exists("%s/kiemtra/dc/dung_%s.done" % (W, n)) and str(n) not in da]
+    if not ds:
+        return {"ok": False, "msg": "Không có video nào dựng xong mà chưa giao."}
+    return chay_nen("giao:" + ten, giao_lo, W, thu_muc, ghi_chu, ds)
+
+
+# ------------------------------------------------------------------ chọn file trên máy
+def hop_chon_tep(nhieu=True, loai=("Video (*.mp4;*.mov)",)):
+    """Mở hộp chọn file của hệ điều hành → danh sách đường dẫn (rỗng nếu người dùng bấm Huỷ)."""
+    if CUA_SO is not None:
+        import webview
+        kq = CUA_SO.create_file_dialog(webview.OPEN_DIALOG, allow_multiple=nhieu, file_types=loai)
+        return [p.replace("\\", "/") for p in (kq or [])]
+    import tkinter
+    from tkinter import filedialog
+    goc = tkinter.Tk(); goc.withdraw(); goc.attributes("-topmost", True)
+    kieu = [(t.split(" (")[0], t.split("(")[1].rstrip(")").replace(";", " ")) for t in loai]
+    kq = filedialog.askopenfilenames(parent=goc, filetypes=kieu) if nhieu else [filedialog.askopenfilename(parent=goc, filetypes=kieu)]
+    goc.destroy()
+    return [p.replace("\\", "/") for p in kq if p]
+
+
+def api_chon_tep(_d):
+    co, ds = da_co(), []
+    for p in hop_chon_tep():
+        w, h, dai = may.thong_tin_video(p)
+        if not w:
+            continue
+        ten = os.path.basename(p)
+        ds.append({"id": "tep-" + hashlib.md5(p.encode("utf-8")).hexdigest()[:16], "ten": ten, "thu_muc": os.path.dirname(p), "duong_dan": p,
+                   "kich_thuoc": os.path.getsize(p), "dai": dai, "rong": w, "cao": h, "ngang": w > h, "da_lam": co.get(ten, "")})
+    if not ds:
+        return {"ok": False, "msg": ""}
+    return {"ok": True, "ten": "File trên máy", "ds": ds, "msg": "%d video." % len(ds)}
+
+
+# ------------------------------------------------------------------ cài đặt: AI, Google, máy
+def cai_dat_may():
+    cd = may.cai_dat()
+    return {"du_lieu": HOME, "thu_muc_giao": may.GIAO, "tu_chay": cd.get("tu_chay", True), "tung_video": cd.get("tung_video", True), "tu_mo_khoa_canh": cd.get("tu_mo_khoa_canh", True),
+            "nguoi_edit": cd.get("nguoi_edit", "Hải Claude"), "kho_ma": may.GOC,
+            "soat_bat": (cd.get("soat_phu_de") or {}).get("bat", True),
+            "soat_tu": "; ".join("%s = %s" % kv for kv in ((cd.get("soat_phu_de") or {}).get("tu_mac_dinh", {"Thạc sĩ Đức": "Thạc sĩ Anh Đức"})).items())}
+
+
+def api_may_luu(d):
+    cd = may.cai_dat()
+    for k in ("tu_chay", "tu_mo_khoa_canh", "tung_video"):
+        if k in d:
+            cd[k] = bool(d[k])
+    if str(d.get("nguoi_edit") or "").strip():
+        cd["nguoi_edit"] = str(d["nguoi_edit"]).strip()[:60]
+    if "soat_bat" in d or "soat_tu" in d:                  # soát chính tả phụ đề: bật/tắt AI + bảng từ mặc định "sai = đúng; sai = đúng"
+        sp = dict(cd.get("soat_phu_de") or {})
+        if "soat_bat" in d:
+            sp["bat"] = bool(d["soat_bat"])
+        if "soat_tu" in d:
+            tu = {}
+            for cap in re.split(r"[;\n]", str(d["soat_tu"])):
+                if "=" in cap:
+                    a, b = (x.strip() for x in cap.split("=", 1))
+                    if a and b and a != b:
+                        tu[a[:60]] = b[:80]
+            sp["tu_mac_dinh"] = tu
+            sp["ten_dung"] = sorted(set(tu.values())) or sp.get("ten_dung") or ["Thạc sĩ Anh Đức"]
+        cd["soat_phu_de"] = sp
+    may.luu_cai_dat(cd)
+    return {"ok": True, "msg": "Đã lưu."}
+
+
+# ------------------------------------------------------------------ chỉnh màu tổng thể (bước "Chỉnh màu" của dây chuyền — scripts/chinh_mau.py)
+MAU_MAC_DINH = {"bat": True, "sang": 12, "tuong_phan": 8, "suc_song": 20, "nhiet": 0, "trang": 80,   # mức C — người dùng chọn 29/11/2026
+                "mat_bat": False, "mat_hong": 50, "mat_am": 15, "mat_sang": 0}                          # chỉnh riêng da mặt (5/12/2026), tắt sẵn
+KHOANG_MAU = {"sang": (-100, 100), "tuong_phan": (-100, 100), "suc_song": (-100, 100), "nhiet": (-100, 100), "trang": (0, 100),
+              "mat_hong": (-100, 100), "mat_am": (-100, 100), "mat_sang": (-100, 100)}
+
+
+def _mau_sach(d):
+    """Chỉ giữ 4 thông số chỉnh màu tổng thể (+ bật/tắt), kẹp trong khoảng cho phép."""
+    kq = dict(MAU_MAC_DINH)
+    for k, (a, b) in KHOANG_MAU.items():
+        try:
+            kq[k] = int(max(a, min(b, round(float((d or {}).get(k, kq[k]))))))
+        except (TypeError, ValueError):
+            pass
+    kq["bat"] = bool((d or {}).get("bat", True))
+    kq["mat_bat"] = bool((d or {}).get("mat_bat", False))
+    return kq
+
+
+def mau_tom_tat():
+    return {"tham": _mau_sach(may.cai_dat().get("lam_dep")), "mac_dinh": MAU_MAC_DINH}
+
+
+def api_mau_luu(d):
+    cd = may.cai_dat(); cd["lam_dep"] = _mau_sach(d.get("tham")); may.luu_cai_dat(cd)
+    return {"ok": True, "msg": "Đã lưu thông số chỉnh màu. Các video làm từ bây giờ sẽ dùng thông số này."}
+
+
+def api_mau_xem(d):
+    """Ảnh TRƯỚC | SAU của một khung hình với thông số đang chỉnh (chưa cần lưu) — chinh_mau.py --preview, vài giây."""
+    ten, W = _W(d)
+    n = int(d.get("clip") or 1)
+    src = "%s/prep_mau/clip%d.mp4" % (W, n)
+    if not os.path.exists(src):
+        return {"ok": False, "msg": "Video này chưa qua bước cân màu nên chưa xem thử được — chờ thêm vài phút."}
+    try:
+        giay = max(0.0, float(d.get("giay") or 5))
+    except (TypeError, ValueError):
+        giay = 5.0
+    ra = "%s/kiemtra/xem_mau.png" % W
+    r = subprocess.run([may.PY, S + "/chinh_mau.py", src, ra, "--preview", "%.2f" % giay], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", cwd=W, creationflags=may.KHONG_CUA_SO, timeout=300,
+                       env=dict(os.environ, DSV_LAM_DEP=json.dumps(_mau_sach(d.get("tham"))), PYTHONUTF8="1"))
+    if r.returncode or not os.path.exists(ra):
+        return {"ok": False, "msg": "Không tạo được ảnh xem thử: %s" % (r.stdout + r.stderr).strip()[-300:]}
+    day = os.path.splitext(ra)[0] + "_day.jpg"              # cả khung hình trước | sau — bấm vào ảnh xem thử để mở
+    return {"ok": True, "anh": tep(ra) + "&t=%d" % time.time(), "day": tep(day) + "&t=%d" % time.time() if os.path.exists(day) else "", "msg": ""}
+
+
+def am_tom_tat():
+    import am_thanh
+    return {"tham": am_thanh.sach(may.cai_dat().get("am_thanh")), "mac_dinh": am_thanh.MAC_DINH}
+
+
+def api_am_luu(d):
+    import am_thanh
+    cd = may.cai_dat(); cd["am_thanh"] = am_thanh.sach(d.get("tham")); may.luu_cai_dat(cd)
+    return {"ok": True, "msg": "Đã lưu âm lượng. Các video dựng từ bây giờ sẽ dùng mức này."}
+
+
+def _nhac_cua(W, n):
+    c = doc_json(W + "/config.json", {}) or {}
+    return (c.get("music_map") or {}).get(str(n)) or c.get("music_bed") or ""
+
+
+def api_am_nghe(d):
+    """Trộn thử 25 giây của một video ĐÃ DỰNG với mức âm lượng đang chỉnh (chưa cần lưu) → file để nghe ngay trong ứng dụng."""
+    import am_thanh
+    ten, W = _W(d)
+    n = int(d.get("clip") or 1)
+    if not os.path.exists("%s/final/clip%d.mp4" % (W, n)):
+        return {"ok": False, "msg": "Video này chưa dựng xong nên chưa nghe thử được — chọn một video đã dựng."}
+    try:
+        giay = max(0.0, float(d.get("giay") or 20))
+    except (TypeError, ValueError):
+        giay = 20.0
+    ra = "%s/kiemtra/nghe_thu.m4a" % W
+    r = subprocess.run([may.PY, S + "/music_bed.py", "--nghe", str(n), _nhac_cua(W, n), "%.1f" % giay, ra], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", cwd=W, creationflags=may.KHONG_CUA_SO, timeout=300,
+                       env=dict(os.environ, DSV_BATCH=W, DSV_AM_THANH=json.dumps(am_thanh.sach(d.get("tham"))), PYTHONUTF8="1"))
+    if r.returncode or not os.path.exists(ra):
+        return {"ok": False, "msg": "Không tạo được đoạn nghe thử: %s" % (r.stdout + r.stderr).strip()[-300:]}
+    return {"ok": True, "tieng": tep(ra) + "&t=%d" % time.time(), "nhac": os.path.splitext(os.path.basename(_nhac_cua(W, n)))[0], "msg": ""}
+
+
+def api_am_lam_lai(d):
+    """Dựng lại một video theo mức âm lượng ĐÃ LƯU (bước dựng trộn lại nhạc + chuẩn hoá độ to)."""
+    ten, W = _W(d)
+    if may.tien_trinh_song(may.pid_that(W + "/kiemtra/dc/pid_dieu_phoi.txt")) or os.path.realpath(W) in day_chuyen_dang_chay(moi=True):
+        return {"ok": False, "msg": "Video %s đang chạy — bấm ■ Dừng trước, rồi bấm lại." % ten}
+    co = False
+    for n in (doc_json(W + "/clips.json") or {}):
+        for f in ("dung_%s.done" % n, "dung_loi_%s.done" % n):
+            if os.path.exists("%s/kiemtra/dc/%s" % (W, f)):
+                os.remove("%s/kiemtra/dc/%s" % (W, f)); co = True
+    if not co:
+        return {"ok": False, "msg": "Video %s chưa dựng — khi dựng nó sẽ tự dùng mức âm lượng đã lưu." % ten}
+    them = " Video này đã giao lên Drive — dựng xong bấm ⬆ Giao để thay bản trên Drive." if os.path.exists(W + "/kiemtra/da_giao_drive.txt") else ""
+    return {"ok": True, "msg": "Dựng lại %s với âm lượng đã lưu: %s%s" % (ten, api_chay_lo({"lo": ten})["msg"], them)}
+
+
+def sua_mau_tt(W):
+    """Tiến độ lần "chỉ sửa màu" gần nhất của một video (sua_mau.py ghi kiemtra/sua_mau.json); chưa từng chạy → None."""
+    d = doc_json(W + "/kiemtra/sua_mau.json")
+    if not d:
+        return None
+    chay = bool(may.tien_trinh_song(may.pid_that(W + "/kiemtra/dc/pid_sua_mau.txt")))
+    if not chay and not d.get("xong"):                     # tiến trình tắt giữa chừng (bấm Dừng, tắt máy)
+        d = dict(d, loi="bị dừng giữa chừng — bấm lại để làm lại", xong=os.path.getmtime(W + "/kiemtra/sua_mau.json"))
+    return {"chay": chay, "buoc": d.get("buoc") or "", "bat_dau": d.get("bat_dau"), "xong": d.get("xong"), "loi": d.get("loi")}
+
+
+def _sua_mau_clips(W):
+    """Các clip của một video ĐÃ DỰNG XONG, đủ file để chỉ sửa màu (sua_mau.py); chưa đủ → []."""
+    try:
+        clips = sorted(int(n) for n in (doc_json(W + "/clips.json") or {}))
+    except ValueError:
+        return []
+    du = all(os.path.exists("%s/kiemtra/dc/dung_%d.done" % (W, n)) and os.path.exists("%s/final_ok/clip%d.mp4" % (W, n))
+             and os.path.exists("%s/prep_mau/clip%d.mp4" % (W, n)) and os.path.exists("%s/prep_dn/clip%d.mp4" % (W, n)) for n in clips)
+    return clips if du else []
+
+
+SUA_MAU_HANG = HOME + "/.sua_mau_hang.json"                 # tên các video chờ sửa màu, theo thứ tự (giữ qua lần mở ứng dụng)
+_khoa_sua_mau = threading.Lock()
+
+
+def sua_mau_hang():
+    return [t for t in (doc_json(SUA_MAU_HANG, []) or []) if isinstance(t, str)]
+
+
+def _ghi_sua_mau_hang(ds):
+    json.dump(ds, open(SUA_MAU_HANG, "w", encoding="utf-8"), ensure_ascii=False)
+
+
+def lam_sua_mau_hang():
+    """Hàng chờ sửa màu: mỗi lúc MỘT video. Không video nào đang sửa màu mà hàng còn → bật video đầu hàng."""
+    with _khoa_sua_mau:
+        ds = sua_mau_hang()
+        if not ds:
+            return
+        for t in ds_lo():
+            if (sua_mau_tt("%s/%s/lam-viec" % (LO, t)) or {}).get("chay"):
+                return
+        ten = ds.pop(0); _ghi_sua_mau_hang(ds)
+        try:
+            api_mau_lam_lai({"lo": ten, "chi_nhanh": True})
+        except Exception:                                  # noqa: BLE001 — video đã bị xoá/dọn: bỏ qua, lần sau làm video kế
+            pass
+
+
+def api_mau_nhieu(d):
+    """Sửa màu NHIỀU video đã dựng xong: xếp vào hàng chờ, máy làm lần lượt từng video (người dùng 04/12/2026)."""
+    co, bo = [], []
+    with _khoa_sua_mau:
+        ds = sua_mau_hang()
+        for ten in d.get("ds") or []:
+            W = "%s/%s/lam-viec" % (LO, ten)
+            if ten not in ds_lo() or not _sua_mau_clips(W) or may.tien_trinh_song(may.pid_that(W + "/kiemtra/dc/pid_dieu_phoi.txt")):
+                bo.append(ten); continue
+            if ten not in ds and not (sua_mau_tt(W) or {}).get("chay"):
+                ds.append(ten)
+            co.append(ten)
+        _ghi_sua_mau_hang(ds)
+    lam_sua_mau_hang()
+    if not co:
+        return {"ok": False, "msg": "Không video nào sửa màu được: chỉ sửa được video đã dựng xong và không đang chạy."}
+    return {"ok": True, "msg": "Đã xếp %d video vào hàng sửa màu — máy làm lần lượt, mỗi video khoảng 4–5 phút (tổng khoảng %d phút).%s"
+            % (len(co), round(len(co) * 4.7), " Bỏ qua %d video chưa dựng xong hoặc đang chạy." % len(bo) if bo else "")}
+
+
+def api_mau_bo_hang(d):
+    """Bỏ các video CHƯA tới lượt khỏi hàng sửa màu (video đang sửa vẫn làm nốt). Có "lo" thì chỉ bỏ video đó."""
+    with _khoa_sua_mau:
+        ds = sua_mau_hang()
+        con = [t for t in ds if d.get("lo") and t != d.get("lo")]
+        _ghi_sua_mau_hang(con)
+    return {"ok": True, "msg": "Đã bỏ %d video khỏi hàng sửa màu." % (len(ds) - len(con))}
+
+
+def api_mau_lam_lai(d):
+    """Làm lại bước Làm đẹp hình (và dựng lại nếu đã dựng) cho một video theo thông số ĐÃ LƯU."""
+    ten, W = _W(d)
+    if may.tien_trinh_song(may.pid_that(W + "/kiemtra/dc/pid_dieu_phoi.txt")) or os.path.realpath(W) in day_chuyen_dang_chay(moi=True):
+        return {"ok": False, "msg": "Video %s đang chạy — bấm ■ Dừng trước, rồi bấm lại." % ten}
+    if (sua_mau_tt(W) or {}).get("chay"):
+        return {"ok": False, "msg": "Video %s đang được sửa màu rồi — chờ xong đã." % ten}
+    clips = _sua_mau_clips(W)
+    if clips:
+        # video ĐÃ DỰNG XONG: chỉ làm lại lớp hình người nói rồi ghép lại (sua_mau.py) — không cắt lại, không đo kiểm lại (04/12/2026)
+        if os.path.exists(W + "/kiemtra/sua_mau.json"):
+            os.remove(W + "/kiemtra/sua_mau.json")
+        p = subprocess.Popen([may.PY, "-X", "utf8", S + "/sua_mau.py"] + [str(n) for n in clips], cwd=S,
+                             env=dict(os.environ, DSV_BATCH=W, PYTHONUTF8="1"), stdin=subprocess.DEVNULL,
+                             stdout=open(W + "/kiemtra/sua_mau.out", "a", encoding="utf-8"), stderr=subprocess.STDOUT,
+                             creationflags=may.KHONG_CUA_SO, start_new_session=not may.WIN)
+        open(W + "/kiemtra/dc/pid_sua_mau.txt", "w").write(str(p.pid))
+        them = " Video này đã giao lên Drive — sửa xong bấm ⬆ Giao để thay bản trên Drive." if os.path.exists(W + "/kiemtra/da_giao_drive.txt") else ""
+        return {"ok": True, "nhanh": True, "msg": "Đang sửa màu video %s theo thông số đã lưu — chỉ làm lại phần hình, khoảng 4–5 phút.%s" % (ten, them)}
+    if d.get("chi_nhanh"):
+        return {"ok": False, "msg": "Video %s chưa dựng xong nên chưa sửa màu nhanh được." % ten}
+    n_xoa = 0
+    for n in (doc_json(W + "/clips.json") or {}):
+        for f in ("lamdep_%s.done" % n, "lamdep_loi_%s.done" % n, "dung_%s.done" % n, "dung_loi_%s.done" % n):
+            if os.path.exists("%s/kiemtra/dc/%s" % (W, f)):
+                os.remove("%s/kiemtra/dc/%s" % (W, f)); n_xoa += 1
+    if os.path.exists(W + "/kiemtra/da_giao_drive.txt"):
+        return {"ok": True, "msg": "Đã đánh dấu làm lại màu cho %s. Video này đã giao lên Drive — bấm ▶ Chạy để dựng lại, rồi giao lại để thay bản trên Drive." % ten}
+    return {"ok": True, "msg": "Làm lại màu cho %s theo thông số đã lưu: %s" % (ten, api_chay_lo({"lo": ten})["msg"])}
+
+
+AI_KQ_P = HOME + "/ai_kq.json"                              # kết quả "Kiểm tra kết nối" gần nhất của từng AI (giữ qua các lần mở ứng dụng)
+AI_KQ = doc_json(AI_KQ_P, {}) or {}
+AI_MODEL = {}                                              # {"gemini": [[mã, tên]]} — model gợi ý ở ô model (agy models), nạp một lần lúc mở
+AI_DANG = set()                                            # AI đang được hỏi thử lúc này
+AI_CU = 6 * 3600                                           # kết quả cũ hơn 6 giờ thì lúc mở ứng dụng tự kiểm tra lại
+
+
+def _ai_mac_dinh(cd, vai):
+    """AI thực sự sẽ làm một vai: AI đầu tiên trong thứ tự (đang bật, đã cài) mà lần kiểm tra gần nhất trả lời được.
+    Chưa AI nào kiểm tra đạt → AI đầu tiên chưa kiểm tra ("chac": False). Không có → None."""
+    ds = nao.thu_tu(vai, cd)
+    tot = next((t for t in ds if (AI_KQ.get(t) or {}).get("ok")), None)
+    if tot:
+        return {"ten": tot, "chac": True}
+    chua = next((t for t in ds if t not in AI_KQ), None)
+    return {"ten": chua, "chac": False} if chua else None
+
+
+def ai_tom_tat():
+    def doc():
+        cd = nao.cai_dat()
+        return {"thu_tu": cd["thu_tu"], "vai": cd["vai"], "phut_toi_da": cd.get("phut_toi_da", 45), "ten_vai": nao.VAI,
+                "mac_dinh": {v: _ai_mac_dinh(cd, v) for v in nao.VAI},
+                "uu_tien": {v: ([t for t in (cd["vai"].get(v) or []) if t in nao.TEN] + cd["thu_tu"])[0] for v in nao.VAI},
+                "dang_kiem": sorted(AI_DANG),
+                "ds": [{"ten": t, "nhan": nao.TEN[t], "co": bool(nao.tim_lenh(t, cd)), "lenh": nao.tim_lenh(t, cd), "bat": cd[t].get("bat", True),
+                        "agy": t == "gemini" and nao.la_agy(nao.tim_lenh(t, cd)), "models": AI_MODEL.get(t, []),
+                        "model": cd[t].get("model", ""), "model_dung": (nao._model_codex(cd) if t == "codex" else nao._model_gemini(cd) if t == "gemini" else cd[t].get("model", "")),
+                        "co_khoa": bool(cd[t].get("api_key")) if t == "gemini" else None, "kq": AI_KQ.get(t),
+                        "dn": {"url": AI_DN[t]["url"], "da_gui": AI_DN[t]["da_gui"],
+                               "con": max(0, int(AI_DN[t]["han"] - time.time())) if AI_DN[t]["han"] else None} if t in AI_DN else None} for t in cd["thu_tu"]]}
+    return dem("ai", 2, doc)
+
+
+def ai_kiem_tra(ghi, ten):
+    ghi("Đang hỏi thử %s (có thể mất 10–60 giây)…" % nao.TEN[ten])
+    AI_DANG.add(ten); _dem.pop("ai", None)
+    try:
+        kq = nao.kiem_tra(ten)
+    finally:
+        AI_DANG.discard(ten)
+    kq.update(luc=time.strftime("%H:%M %d/%m"), ts=time.time()); AI_KQ[ten] = kq; _dem.pop("ai", None)
+    try:
+        json.dump(AI_KQ, open(AI_KQ_P, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    except OSError:
+        pass
+    ghi("✓ %s trả lời được sau %d giây (model %s)." % (kq["nhan"], kq["giay"], kq["model"]) if kq["ok"] else "✗ %s chưa dùng được: %s" % (kq["nhan"], kq["loi"]))
+
+
+def ai_kiem_tra_tat_ca(ghi):
+    cd = nao.cai_dat()
+    can = [t for t in cd["thu_tu"] if nao.tim_lenh(t, cd) and cd[t].get("bat", True)]
+    AI_DANG.update(can)                                    # cả loạt hiện "đang kiểm tra" ngay, xong cái nào bỏ cái đó
+    try:
+        for t in cd["thu_tu"]:
+            if t in can:
+                ai_kiem_tra(ghi, t)
+            else:
+                AI_KQ.pop(t, None)
+    finally:
+        AI_DANG.difference_update(can)
+    _dem.pop("ai", None)
+
+
+AI_DN = {}                                                 # đăng nhập đang chờ: {tên AI: {"url": trang đăng nhập, "p": tiến trình}}
+_ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07")
+
+
+_MA_GOOGLE = re.compile(r"4/[\w-]{20,300}")                  # dạng mã đăng nhập Google đưa ra ở trang "dán mã vào ứng dụng"
+
+
+def _bang_tam():
+    """Chữ đang nằm trong bộ nhớ tạm (clipboard) của Windows; không đọc được → ""."""
+    if not may.WIN:
+        return ""
+    import ctypes
+    u, k = ctypes.windll.user32, ctypes.windll.kernel32
+    u.GetClipboardData.restype = k.GlobalLock.restype = ctypes.c_void_p
+    k.GlobalLock.argtypes = k.GlobalUnlock.argtypes = [ctypes.c_void_p]
+    if not u.OpenClipboard(None):
+        return ""
+    try:
+        h = u.GetClipboardData(13)                           # CF_UNICODETEXT
+        if not h:
+            return ""
+        c = k.GlobalLock(h)
+        try:
+            return (ctypes.wstring_at(c) if c else "")[:1000]
+        finally:
+            k.GlobalUnlock(h)
+    except Exception:                                        # noqa: BLE001
+        return ""
+    finally:
+        u.CloseClipboard()
+
+
+def _gui_ma(ten, ma):
+    x = AI_DN.get(ten)
+    if not x or x["p"].poll() is not None:
+        return False
+    try:
+        if x.get("console"):                                 # agy: chỉ nhận mã "gõ" vào cửa sổ lệnh (ẩn) của nó
+            r = subprocess.run([may.PY, S + "/go_console.py", str(x["p"].pid), ma], stdin=subprocess.DEVNULL, capture_output=True,
+                               creationflags=may.KHONG_CUA_SO, timeout=20)
+            if r.returncode:
+                return False
+        else:
+            x["p"].stdin.write(ma + "\n"); x["p"].stdin.flush()
+        x["da_gui"] = True; _dem.pop("ai", None)
+        return True
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False
+
+
+def ai_dang_nhap(ghi, ten, doi):
+    """Đăng nhập một AI mà KHÔNG hiện cửa sổ lệnh: chạy lệnh đăng nhập của CLI ở chế độ ẩn, CLI tự mở trình duyệt tới
+    trang đăng nhập (Google / ChatGPT / Claude) và tự nhận kết quả. Bắt được địa chỉ trang đăng nhập thì giữ lại để người
+    dùng mở lại nếu trình duyệt không tự bật. Xong (hoặc quá 5 phút) thì tự kiểm tra kết nối."""
+    cd = nao.cai_dat(); nhan = nao.TEN[ten]
+    env = dict(nao._env(ten, cd), NO_COLOR="1", TERM="dumb")
+    if doi:
+        lx = nao.lenh_dang_xuat(ten, cd)
+        if lx:
+            subprocess.run(lx, capture_output=True, stdin=subprocess.DEVNULL, env=env, creationflags=may.KHONG_CUA_SO, timeout=60)
+        AI_KQ.pop(ten, None); _dem.pop("ai", None)
+        ghi("Đã đăng xuất tài khoản %s cũ trên máy này." % nhan)
+    lenh = nao.lenh_dang_nhap(ten, cd); tep = None
+    if ten == "gemini" and may.WIN:
+        # agy bỏ qua mã đưa qua ống: cho nó một cửa sổ lệnh riêng nhưng ẨN (đọc mã từ đó), chữ nó in ra thì ghi vào tệp tạm để ứng dụng đọc
+        tep = os.path.join(tempfile.gettempdir(), "dsv_dang_nhap_%d.txt" % os.getpid()); open(tep, "w").close()
+        lenh[-1] = "Reply with exactly one word: ok"
+        an = subprocess.STARTUPINFO(); an.dwFlags |= subprocess.STARTF_USESHOWWINDOW; an.wShowWindow = 0
+        p = subprocess.Popen('cmd.exe /d /s /c "%s > "%s" 2>&1 < CON"' % (subprocess.list2cmdline(lenh), tep), stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, cwd=os.path.expanduser("~"),
+                             creationflags=subprocess.CREATE_NEW_CONSOLE, startupinfo=an)
+    else:
+        p = subprocess.Popen(lenh, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                             encoding="utf-8", errors="replace", env=env, cwd=os.path.expanduser("~"), creationflags=may.KHONG_CUA_SO)
+    AI_DN[ten] = {"url": "", "p": p, "han": 0, "da_gui": False, "console": bool(tep)}; _dem.pop("ai", None)
+
+    def dong():
+        if not tep:
+            yield from p.stdout
+            return
+        with open(tep, encoding="utf-8", errors="replace") as f:
+            while True:
+                l = f.readline()
+                if l:
+                    yield l
+                elif p.poll() is not None:
+                    yield from f.readlines()
+                    return
+                else:
+                    time.sleep(0.2)
+    tam_cu = _bang_tam().strip()
+    ghi(("Đang kiểm tra đăng nhập %s… Nếu chưa đăng nhập, trình duyệt sẽ mở trang Google để bạn chọn Gmail." if ten == "gemini" and not doi else
+         "Đang mở trang đăng nhập %s trong trình duyệt… Chọn tài khoản rồi bấm Cho phép / Allow. Xong thì quay lại đây, ứng dụng tự cập nhật.") % nhan)
+    da_tra_loi = []; sai_ma = []
+
+    def doc():
+        for l in dong():
+            l = _ANSI.sub("", l).strip()
+            if "invalid_grant" in l or "authentication failed:" in l:
+                sai_ma.append(1)
+            u = re.search(r"https://[^\s\"'<>]+", l)
+            if u and not AI_DN[ten]["url"] and any(k in u.group(0) for k in ("oauth", "auth", "login", "signin", "accounts.google")):
+                AI_DN[ten]["url"] = u.group(0); _dem.pop("ai", None)
+                if ten == "gemini":                         # agy chỉ in đường dẫn ("Open this link in a browser…") → ứng dụng mở giúp
+                    may.mo(u.group(0))
+            elif re.search(r"timeout (\d+)s", l):               # agy: "Waiting for authentication (timeout 60s)" — chỉ chờ mã chừng đó giây
+                AI_DN[ten]["han"] = time.time() + int(re.search(r"timeout (\d+)s", l).group(1)); _dem.pop("ai", None)
+            elif l.lower().strip(".! ") == "ok":
+                da_tra_loi.append(1)
+    t = threading.Thread(target=doc, daemon=True); t.start()
+    het = time.time() + 300
+    while p.poll() is None and time.time() < het:
+        time.sleep(0.5)
+        if ten == "gemini" and AI_DN[ten]["url"] and not AI_DN[ten]["da_gui"]:
+            tam = _bang_tam().strip()                        # người dùng bấm "sao chép mã" trên trang Google → ứng dụng tự nhận, khỏi dán
+            if tam != tam_cu and _MA_GOOGLE.fullmatch(tam) and _gui_ma(ten, tam):
+                ghi("Đã tự nhận mã vừa sao chép, đang xác nhận với Google…")
+    qua_gio = p.poll() is None
+    if qua_gio:
+        may.dung_cay(p.pid)
+    t.join(5); AI_DN.pop(ten, None); _dem.pop("ai", None)
+    if tep:
+        try:
+            os.remove(tep)
+        except OSError:
+            pass
+    if qua_gio:
+        ghi("Chờ 5 phút chưa thấy đăng nhập xong nên đã dừng. Bấm lại nút khi sẵn sàng.")
+    ai_kiem_tra(ghi, ten)
+    if ten == "gemini" and not qua_gio and not (AI_KQ.get(ten) or {}).get("ok"):
+        ghi("Google không nhận mã này (mã chỉ dùng được một lần, cho đúng lượt đăng nhập vừa mở). Bấm “Đăng nhập lại” để lấy mã mới." if sai_ma else
+            "Chưa đăng nhập được: Google chỉ chờ mã trong 1 phút. Bấm “Đăng nhập lại”, chọn Gmail, bấm Cho phép rồi bấm nút sao chép mã ngay — ứng dụng tự nhận mã.")
+    if not doi and da_tra_loi and (AI_KQ.get(ten) or {}).get("ok"):
+        ghi("%s vẫn đang đăng nhập sẵn nên không cần đăng nhập lại. Muốn dùng Gmail / tài khoản khác thì bấm “Đổi tài khoản”." % nhan)
+
+
+def api_mo_dn(d):
+    u = next((x["url"] for x in AI_DN.values() if x["url"] and x["url"] == d.get("url")), "")
+    if u:
+        may.mo(u)
+    return {"ok": bool(u), "msg": "" if u else "Trang đăng nhập này đã hết hạn — bấm Đăng nhập lại."}
+
+
+def api_ai_dang_nhap_ma(d):
+    """Trang đăng nhập đưa ra một MÃ (thay vì tự quay về): dán mã vào ứng dụng → chuyển cho lệnh đăng nhập đang chờ."""
+    ten = str(d.get("ten")); ma = str(d.get("ma") or "").strip()
+    if not ma or len(ma) > 600 or "\n" in ma or "\r" in ma:
+        return {"ok": False, "msg": "Chưa có mã. Bấm nút sao chép mã trên trang đăng nhập rồi dán vào ô."}
+    if not _gui_ma(ten, ma):
+        return {"ok": False, "msg": "Lượt đăng nhập này đã kết thúc — bấm Đăng nhập lại để lấy mã mới (mã cũ không dùng lại được)."}
+    return {"ok": True, "msg": "Đã nhận mã, đang xác nhận…"}
+
+
+def api_ai_dang_nhap_huy(d):
+    x = AI_DN.get(str(d.get("ten")))
+    if x:
+        may.dung_cay(x["p"].pid)
+    return {"ok": True, "msg": "Đã huỷ đăng nhập." if x else ""}
+
+
+def api_ai_dang_nhap(d):
+    ten = str(d.get("ten"))
+    if ten not in nao.TEN or not nao.tim_lenh(ten):
+        return {"ok": False, "msg": "AI này chưa cài trên máy."}
+    return chay_nen("dn:" + ten, ai_dang_nhap, ten, bool(d.get("doi")))
+
+
+def ai_nap_model():
+    """Danh sách model của Antigravity CLI để gợi ý ở ô model của Gemini (chạy nền một lần lúc mở ứng dụng)."""
+    ds = nao.ds_model_agy()
+    if ds:
+        AI_MODEL["gemini"] = [list(x) for x in ds if x[0].startswith("gemini")]; _dem.pop("ai", None)
+
+
+def ai_kiem_tra_luc_mo():
+    """Mở ứng dụng: AI nào chưa có kết quả kiểm tra, hoặc kết quả đã cũ, thì tự kiểm tra lại ở nền (mỗi AI một câu hỏi ngắn)."""
+    cd = nao.cai_dat()
+    can = [t for t in cd["thu_tu"] if nao.tim_lenh(t, cd) and cd[t].get("bat", True)
+           and time.time() - (AI_KQ.get(t) or {}).get("ts", 0) > AI_CU]
+    if can:
+        chay_nen("ai:tat_ca", ai_kiem_tra_tat_ca)
+
+
+def api_ai_luu(d):
+    cd = nao.cai_dat()
+    if isinstance(d.get("thu_tu"), list):
+        cd["thu_tu"] = [t for t in d["thu_tu"] if t in nao.TEN]
+    for vai in nao.VAI:
+        if isinstance((d.get("vai") or {}).get(vai), list):
+            cd["vai"][vai] = [t for t in d["vai"][vai] if t in nao.TEN]
+    for t in nao.TEN:
+        x = (d.get("ai") or {}).get(t)
+        if isinstance(x, dict):
+            if "bat" in x:
+                cd[t]["bat"] = bool(x["bat"])
+            if "model" in x:
+                cd[t]["model"] = str(x["model"]).strip()[:80]
+            if t == "gemini" and x.get("api_key"):          # khoá chỉ lưu trong cai-dat.json trên máy này; để trống = giữ khoá cũ
+                cd[t]["api_key"] = str(x["api_key"]).strip()
+            if t == "gemini" and x.get("xoa_khoa"):
+                cd[t]["api_key"] = ""
+    if d.get("phut_toi_da"):
+        cd["phut_toi_da"] = max(5, min(180, int(d["phut_toi_da"])))
+    nao.luu_cai_dat({k: v for k, v in cd.items()})
+    _dem.pop("ai", None)
+    return {"ok": True, "msg": "Đã lưu cài đặt AI."}
+
+
+def google_dang_nhap(ghi):
+    ghi("Đang mở trình duyệt để đăng nhập Google (chờ tối đa 5 phút)…")
+    ghi("✓ Đã đăng nhập: %s" % gf.dang_nhap())
+    lam_moi_mang()
+    for ten in ds_lo():                                       # cảnh thiếu còn "nợ" (lúc chưa đăng nhập) → ghi lên Sheet ngay bây giờ
+        W = "%s/%s/lam-viec" % (LO, ten)
+        if os.path.exists(W + "/kiemtra/canh_thieu_chua_ghi.json"):
+            ghi("Ghi các cảnh thiếu của video %s lên Sheet…" % ten)
+            chay_script(ghi, [may.PY, S + "/gom_canh_thieu.py"], {"DSV_BATCH": W})
+
+
+def api_google_client(_d):
+    ds = hop_chon_tep(False, ("JSON (*.json)",))
+    if not ds:
+        return {"ok": False, "msg": ""}
+    try:
+        j = json.load(open(ds[0], encoding="utf-8"))
+        if not (j.get("installed") or {}).get("client_id"):
+            return {"ok": False, "msg": "File này không phải OAuth client loại “Desktop app” (thiếu mục installed.client_id)."}
+    except (OSError, ValueError):
+        return {"ok": False, "msg": "Không đọc được file JSON này."}
+    shutil.copy(ds[0], gf.CLIENT)
+    lam_moi_mang()
+    return {"ok": True, "msg": "Đã nhận file. Bấm “Đăng nhập Google” để tiếp tục."}
+
+
+def api_google_dang_xuat(_d):
+    gf.dang_xuat(); lam_moi_mang()
+    return {"ok": True, "msg": "Đã đăng xuất Google trên máy này."}
+
+
 def api_mo(d):
     if d.get("url"):
-        if not re.match(r"https://(drive|docs)\.google\.com/", d["url"]):
+        if not re.match(r"https://(drive|docs|console\.cloud)\.google\.com/", d["url"]):
             return {"ok": False, "msg": "Chỉ mở link Google Drive / Sheet."}
-        subprocess.Popen(["open", d["url"]])
+        may.mo(d["url"])
     else:
         p = str(d.get("p") or "")
         if not os.path.exists(p) or not duoc_xem(p):
             return {"ok": False, "msg": "Không thấy trên máy (đã dọn?): %s" % p}
-        subprocess.Popen(["open", "-R", p] if os.path.isfile(p) else ["open", p])
+        may.mo(p, chi_ra=True)
     return {"ok": True}
 
 
 def api_lam_moi(_d):
     lam_moi_mang(); threading.Thread(target=lam_moi_du, daemon=True).start()
-    return {"ok": D["google"]["ok"], "msg": "Đã cập nhật từ Google Sheet." if D["google"]["ok"] else "Không đọc được Google: " + D["google"]["loi"]}
+    g = D["google"]
+    return {"ok": bool(g.get("doc_kho")), "msg": "Đã cập nhật từ Google Sheet." if g.get("doc_kho") else "Không đọc được Google Sheet: " + g.get("loi", "")}
 
 
-API = {"/api/kho_xoa": api_kho_xoa, "/api/doc_nguon": api_doc_nguon, "/api/them_hang_doi": api_them_hang_doi, "/api/hang_doi_bo": api_hang_doi_bo,
+API = {"/api/kho_xoa": api_kho_xoa, "/api/doc_nguon": api_doc_nguon, "/api/mau_luu": api_mau_luu, "/api/am_luu": api_am_luu, "/api/am_nghe": api_am_nghe, "/api/am_lam_lai": api_am_lam_lai, "/api/mau_xem": api_mau_xem, "/api/mau_lam_lai": api_mau_lam_lai, "/api/mau_nhieu": api_mau_nhieu, "/api/mau_bo_hang": api_mau_bo_hang, "/api/link_bo": api_link_bo, "/api/them_hang_doi": api_them_hang_doi, "/api/hang_doi_bo": api_hang_doi_bo, "/api/hang_doi_dung": api_hang_doi_dung, "/api/hang_doi_tiep": api_hang_doi_tiep, "/api/tam_ngung_lo": api_tam_ngung_lo,
        "/api/mo": api_mo, "/api/lam_moi": api_lam_moi,
-       "/api/don_lo": lambda d: chay_nen("don:" + str(d.get("lo")), don_lo_khoa, str(d.get("lo"))) if str(d.get("lo")) in ds_lo() else {"ok": False, "msg": "Không có lô này."},
+       "/api/don_lo": lambda d: chay_nen("don:" + str(d.get("lo")), don_lo_khoa, str(d.get("lo"))) if str(d.get("lo")) in ds_lo() else {"ok": False, "msg": "Không có video này."},
        "/api/don_nhom": lambda d: chay_nen("don_nhom", don_nhom, [t for t in d["los"] if t in ds_lo()]) if isinstance(d.get("los"), list) and d["los"] else {"ok": False, "msg": "Không có lô nào để dọn."},
-       "/api/dong_bo_kho": lambda d: chay_nen("dong_bo_kho", chay_script, [gf.PYGF, S + "/dong_bo_kho.py"])}
+       "/api/dong_bo_kho": lambda d: chay_nen("dong_bo_kho", chay_script, [may.PY, S + "/dong_bo_kho.py"]),
+       "/api/dong_bo_nhac": lambda d: chay_nen("dong_bo_nhac", chay_script, [may.PY, S + "/dong_bo_nhac.py"]),
+       "/api/chay_lo": api_chay_lo, "/api/dung_lo": api_dung_lo, "/api/thu_lai": api_thu_lai, "/api/mo_khoa": api_mo_khoa, "/api/canh_dung_san": api_canh_dung_san, "/api/mo_khoa_nhom": api_mo_khoa_nhom, "/api/dung_lai": api_dung_lai, "/api/giao": api_giao,
+       "/api/chon_tep": api_chon_tep, "/api/may_luu": api_may_luu, "/api/ai_luu": api_ai_luu,
+       "/api/ai_kiem_tra": lambda d: (chay_nen("ai:tat_ca", ai_kiem_tra_tat_ca) if d.get("ten") == "tat_ca" else
+                                      chay_nen("ai:" + str(d.get("ten")), ai_kiem_tra, str(d.get("ten"))) if d.get("ten") in nao.TEN else {"ok": False, "msg": "Không có AI này."}),
+       "/api/ai_dang_nhap": api_ai_dang_nhap, "/api/ai_dang_nhap_huy": api_ai_dang_nhap_huy, "/api/ai_dang_nhap_ma": api_ai_dang_nhap_ma, "/api/mo_dn": api_mo_dn,
+       "/api/google_dang_nhap": lambda d: chay_nen("google", google_dang_nhap), "/api/google_client": api_google_client,
+       "/api/google_dang_xuat": api_google_dang_xuat}
 
 
 class H(BaseHTTPRequestHandler):
@@ -656,6 +1724,8 @@ class H(BaseHTTPRequestHandler):
         try:
             if u.path == "/":
                 self.gui(200, open(HERE + "/web/index.html", "rb").read(), "text/html; charset=utf-8")
+            elif u.path == "/icon.png":
+                self.gui(200, open(HERE + "/icon.png", "rb").read(), "image/png")
             elif u.path == "/api/state":
                 self.js(dem("state", 1.5, trang_thai))
             elif u.path == "/api/kho":
@@ -715,10 +1785,13 @@ def make_server():
     threading.Thread(target=nen, args=(lam_moi_mang, 60), daemon=True, name="nen-mang").start()   # Sheet: mỗi phút
     threading.Thread(target=nen, args=(lam_moi_du, 600), daemon=True, name="nen-du").start()      # đo dung lượng (chậm): 10 phút
     threading.Thread(target=nen, args=(lam_moi_giao, 4), daemon=True, name="nen-giao").start()
+    threading.Thread(target=nen, args=(lam_xep_hang, 5), daemon=True, name="nen-xep-hang").start()
+    threading.Thread(target=ai_kiem_tra_luc_mo, daemon=True, name="ai-luc-mo").start()
+    threading.Thread(target=ai_nap_model, daemon=True, name="ai-model").start()
     return httpd, "http://127.0.0.1:%d" % CONG
 
 
 if __name__ == "__main__":
     httpd, url = make_server()
-    print("Bảng theo dõi Anh Đức: " + url, flush=True)
+    print("Ứng dụng dựng video Anh Đức: " + url, flush=True)
     httpd.serve_forever()

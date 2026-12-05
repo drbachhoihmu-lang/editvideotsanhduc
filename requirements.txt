@@ -11,3 +11,8 @@ pillow-heif>=0.16          # ảnh HEIC từ iPhone (kho cảnh thật)
 # yt-dlp                   # tải video mẫu để học phong cách (scripts/hoc_phong_cach.py)
 # Có card NVIDIA thì cài thêm để nhận giọng nhanh gấp ~10 lần (không có thì tự chạy CPU):
 # nvidia-cublas-cu12 nvidia-cudnn-cu12 nvidia-cuda-nvrtc-cu12
+# Ung dung doc lap (cua so, Google, tai file Drive cong khai):
+pywebview>=5
+gdown>=5
+google-api-python-client>=2
+google-auth-oauthlib>=1

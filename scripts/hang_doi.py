@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """Đọc / sửa file hàng đợi (lo/hang_doi.json) an toàn khi bảng theo dõi (app/app.py) và chuan_bi_lo.py cùng đụng vào:
 mỗi lần sửa giữ khoá file, đọc lại bản mới nhất, sửa, ghi qua file tạm rồi đổi tên. Chỉ dùng thư viện chuẩn."""
-import fcntl, json, os, re
+import json, os, re
+import may
 
 
 def ma_nguon(ten):
@@ -22,7 +23,7 @@ def doc(p):
 def sua(p, ham):
     """Gọi ham(muc) — sửa TẠI CHỖ danh sách mục — trong lúc giữ khoá; trả lại giá trị ham trả."""
     with open(p + ".sua.lock", "w") as khoa:
-        fcntl.flock(khoa, fcntl.LOCK_EX)
+        may.khoa(khoa)
         muc = doc(p); kq = ham(muc)
         json.dump({"muc": muc}, open(p + ".tmp", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         os.replace(p + ".tmp", p)

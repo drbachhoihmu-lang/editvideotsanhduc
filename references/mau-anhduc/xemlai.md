@@ -1,12 +1,15 @@
-XEM LẠI SAU KIỂM TỰ ĐỘNG — lô {LO}, clip {N} (kênh Thạc sĩ Anh Đức). Python: "{PY}" với DSV_BATCH={LO}.
-Thay cho 2 agent kiểm chứng cũ: máy ĐÃ đo + nghe lại toàn bản dựng (scripts/kiem_tu_dong.py) — bạn chỉ xác minh các mục nó đánh dấu.
-KHÔNG kill/pkill tiến trình nào ngoài tiến trình chính bạn chạy (dây chuyền nền day_chuyen.py + các bước của nó đang chạy; lo-3010 31/10: cả dây chuyền chết không log ~15:27).
+XEM LẠI SAU KIỂM TỰ ĐỘNG — lô {LO}, clip {N} (kênh Thạc sĩ Anh Đức).
+Bạn được một phần mềm tự động gọi, KHÔNG có người ngồi trả lời: đừng hỏi lại, tự quyết theo hướng dẫn.
+Thay cho 2 lượt kiểm chứng tay cũ: máy ĐÃ đo + nghe lại toàn bản dựng (scripts/kiem_tu_dong.py) — bạn chỉ xác minh các mục nó đánh dấu.
+KHÔNG dừng / kill tiến trình nào ngoài tiến trình chính bạn chạy (dây chuyền nền day_chuyen.py + các bước của nó đang chạy).
 KHÔNG sửa file của lô; chỉ ghi vào {LO}/kiemtra/ (hậu tố _c{N}). Làm gọn, ~10 phút.
 
-CHỜ MÁY KIỂM XONG: nếu chưa có {LO}/kiemtra/dc/tudong_{N}.done thì chờ (until [ -f … ]; do sleep 15; done) rồi mới đọc.
+CÁCH CHẠY CÔNG CỤ (giống nhau trên mọi máy, không cần đặt biến môi trường):   {CHAY} <tên script> [tham số …]
+(thư mục làm việc = lô). Python cho đoạn tính nhỏ: {PY}. File JSON ghi bằng công cụ ghi file của bạn, UTF-8.
+
 ĐỌC: kiemtra/tudong_c{N}.txt (mỗi dòng: [mức] giây bản dựng | giây gốc | loại | chi tiết | đề xuất máy / nghe v2 / phụ đề quanh đó),
 bt/clip{N}.json (drops có lý do, title, slots, va_tu), v{N}.json (từ, giây GỐC). Nghe thêm nếu cần:
-  {PYMLX} {S}/nghe_lai.py {LO}/audio/v{N}.wav kiemtra/xl_c{N}_viec.json kiemtra/xl_c{N}_kq.jsonl   (giây GỐC; có khoá GPU, cứ chờ)
+  {CHAY} nghe_lai.py audio/v{N}.wav kiemtra/xl_c{N}_viec.json kiemtra/xl_c{N}_kq.jsonl   (giây GỐC; có khoá GPU, cứ chờ)
   hoặc trên âm bản dựng kiemtra/tudong_c{N}_bandung.wav (giây BẢN DỰNG). KHÔNG tự import mlx_whisper / faster_whisper.
 Mức âm: RMS 20 ms của audio/v{N}.wav; "có giọng" > −22 dB, nền −27…−33 dB.
 
@@ -24,19 +27,22 @@ Xử lý từng loại:
   thiếu ("cái", "thì", "ấy", "đấy ạ"…) → va_tu "them" với mốc đo bằng RMS; (c) lời sai nghĩa rõ ràng → va_tu xoa+them. Chữ "anh" trong
   "cô chú anh chị" là quy ước kênh — giữ.
 Thêm 2 việc nhanh (không có trong file máy): thẻ tiêu đề (overlays.json["{N}"] title: chữ đúng câu mở đầu, tắt khi hết câu) và 4–5 khe
-b-roll (slots.json["{N}"], giây bản dựng): in lời trong 8 s mỗi khe, xem dải khung {LO}/canh/khung/<số>.jpg (cảnh nằm trên Drive; chưa có dải khung thì
-tải: DSV_BATCH={LO} "{PYGF}" {S}/tai_canh.py <số> …) —
+Cảnh b-roll CHE ĐOẠN LÀM MẪU (người dùng 30/11/2026): khe nào rơi đúng lúc người nói tự làm / hướng dẫn động tác (lời "như thế này",
+"cô bác đặt tay lên…", "cổ tay này", "hít vào, thở ra"…) → đề xuất BỎ khe đó (ghi vào đề xuất của bạn, nêu lời nói làm bằng chứng).
+b-roll (slots.json["{N}"], giây bản dựng): in lời trong 8 s mỗi khe, MỞ XEM dải khung {LO}/canh/khung/<số>.jpg (cảnh nằm trên Drive; chưa có dải khung thì
+tải: {CHAY} tai_canh.py <số> …) —
 lệch nghĩa rõ → đề xuất đổi clip / dời src_a. Khe có "thieu" trong bt/clip{N}.json = đang CHỜ người dùng tạo cảnh mới, "clip" chỉ là cảnh tạm
 (khe "clip" rỗng chưa hiện trong slots.json): chỉ kiểm vị trí src_a; đừng đề xuất bỏ khe hay đổi cảnh tạm trừ khi cảnh tạm lệch nghĩa rõ.
 
-GHI ĐỀ XUẤT (người điều phối áp tự động bằng scripts/ap_kiemchung.py; mốc theo v{N}.json HIỆN TẠI; chỉ ghi phương án bạn KHUYÊN):
+GHI ĐỀ XUẤT (phần mềm áp tự động bằng scripts/ap_kiemchung.py; mốc theo v{N}.json HIỆN TẠI; chỉ ghi phương án bạn KHUYÊN):
 - kiemtra/mep_c{N}_dexuat.json: {"drop_moi": [[a,b,"lý do"]], "doi_drop": [[a_cũ,b_cũ,a_mới,b_mới,"lý do"]], "bo_drop": [[a,b]],
   "va_tu": [{"muc":"A"|"B","ten":"..","xoa":[..],"them":[..],"doi":[..],"ly_do":".."}]}
 - kiemtra/phude_c{N}_dexuat_khe.json (chỉ khi cần): {"doi": [{"stt": i, "src_a"?: .., "clip"?: "057", "ly_do"}], "bo": [i],
   "them": [{"src_a": .., "clip": "002", "ly_do"}]} (thêm khe khi clip < 4 b-roll và có khoảng ≥ 25 s không b-roll hợp nghĩa)
-Thử trước trên bản sao (chép config.json, v{N}.json, bt/clip{N}.json vào kiemtra/xl_c{N}_sim, thêm nhóm, `va_tu.py {N} --thu` không lỗi).
+Thử trước trên bản sao: chép config.json, v{N}.json vào kiemtra/xl_c{N}_sim, bt/clip{N}.json vào kiemtra/xl_c{N}_sim/bt/, thêm nhóm,
+  {CHAY0} "{LO}/kiemtra/xl_c{N}_sim" va_tu.py {N} --thu      phải không lỗi.
 Nếu chạy ghep_bt/ap_kiemchung trên bản sao: đổi "deliver" trong config bản sao sang thư mục trong bản sao (kẻo ghi đè TITLE-HASHTAG.txt thật).
-Trả lời cuối: OK / CẦN SỬA; mỗi mục đã xử lý một dòng (giây bản dựng, loại, kết luận, đề xuất); điểm cần người nghe lại; liều lượng /
-khẳng định y khoa đáng chú ý nếu thấy trong lời.
-KẾT THÚC: luôn tạo file rỗng {LO}/kiemtra/xemlai_c{N}.done (kể cả khi không có đề xuất) — dây chuyền thấy file này sẽ tự áp
-đề xuất và dựng video (lô chờ cảnh: dựng sau khi người điều phối mở khoá kiemtra/canh_du.done).
+Trả lời cuối: dòng đầu tiên là "OK" hoặc "CẦN SỬA"; mỗi mục đã xử lý một dòng (giây bản dựng, loại, kết luận, đề xuất); điểm cần người
+nghe lại; liều lượng / khẳng định y khoa đáng chú ý nếu thấy trong lời.
+KẾT THÚC: KHÔNG cần tạo file đánh dấu — phần mềm tự ghi kiemtra/xemlai_c{N}.done khi bạn trả lời xong, rồi dây chuyền tự áp
+đề xuất và dựng video (lô chờ cảnh: dựng sau khi người dùng mở khoá).

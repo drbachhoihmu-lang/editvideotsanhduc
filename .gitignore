@@ -19,3 +19,7 @@ out/
 *.lock
 .env
 .env.*
+
+# bản độc lập: dữ liệu và cài đặt riêng của máy
+du-lieu/
+cai-dat.json

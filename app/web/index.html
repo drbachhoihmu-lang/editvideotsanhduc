@@ -3,14 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Theo dõi video Anh Đức</title>
+<title>Dựng video Anh Đức</title>
+<link rel="icon" href="/icon.png">
 <style>
 :root{--sidebar:#111827;--sidebar-2:#1f2937;--sidebar-fg:#e5e7eb;--sidebar-dim:#9ca3af;--bg:#f3f4f6;--card:#fff;--border:#e5e7eb;--fg:#111827;--dim:#6b7280;
   --primary:#dc2626;--blue:#2563eb;--green:#16a34a;--green-bg:#dcfce7;--red-bg:#fee2e2;--amber:#b45309;--amber-bg:#fef3c7;--blue-bg:#dbeafe;--gray-bg:#f3f4f6;
   --radius:12px;--shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.04)}
 *{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;display:flex;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+body{margin:0;display:flex;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;user-select:none;-webkit-user-select:none;cursor:default}
+input,textarea,.log,.chon-duoc{user-select:text;-webkit-user-select:text;cursor:auto}
 .sidebar{width:216px;min-width:216px;background:var(--sidebar);color:var(--sidebar-fg);display:flex;flex-direction:column;height:100vh}
 .brand{padding:20px 18px 14px;border-bottom:1px solid #263142;display:flex;gap:10px;align-items:center}
 .brand .logo{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#34d399,#2563eb);display:grid;place-items:center;font-weight:700;color:#fff}
@@ -28,6 +30,14 @@ body{margin:0;display:flex;background:var(--bg);color:var(--fg);font:14px/1.5 sy
 .main{flex:1;min-width:0;display:flex;flex-direction:column;height:100vh}
 .topbar{background:var(--card);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;padding:10px 22px;flex-wrap:wrap}
 .topbar h2{margin:0 10px 0 0;font-size:17px}
+.may-tt{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.may-tt .mt{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;font-size:13px;font-weight:600;border:1px solid transparent;cursor:pointer;max-width:520px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.may-tt .mt small{font-weight:400;font-size:12px;opacity:.85}
+.may-tt .mt i{width:9px;height:9px;border-radius:50%;background:currentColor;flex:none}
+.may-tt .chay{background:#dcfce7;color:#166534;border-color:#86efac}.may-tt .chay i{animation:nhap 1.1s infinite}
+.may-tt .loi{background:#dc2626;color:#fff;border-color:#b91c1c}
+.may-tt .ban{background:var(--amber-bg);color:var(--amber);border-color:#fcd34d}
+.may-tt .nghi{background:var(--gray-bg);color:#4b5563;border-color:var(--border)}
 .sub,.muted{color:var(--dim);font-size:12.5px}
 .spacer{flex:1}
 .content{flex:1;overflow:auto;padding:18px 22px 30px}
@@ -59,6 +69,20 @@ tr.chon{cursor:pointer}tr.chon:hover td{background:#fafafa}
 .canh .trong{width:270px;height:96px;border-radius:6px;border:1px dashed #d1d5db;display:grid;place-items:center;color:var(--dim);font-size:12px;flex:none}
 .log{margin:8px 0 0;background:#0b1220;color:#d1d5db;border-radius:8px;padding:10px 12px;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;max-height:220px;overflow:auto}
 .kv{display:grid;grid-template-columns:230px 1fr;gap:4px 14px;font-size:13px}.kv div:nth-child(odd){color:var(--dim)}
+#dock{flex:0 0 auto;border-top:1px solid var(--border);background:#0b1220;color:#d1d5db;display:flex;flex-direction:column}
+#dock .dk-dau{display:flex;align-items:center;gap:8px;padding:6px 14px;background:#111827;color:#e5e7eb;font-size:12.5px;cursor:pointer;user-select:none}
+#dock .dk-dau b{font-weight:700}
+#dock .dk-dau .chip{font-size:11px;padding:1px 7px}
+#dock .dk-loc{display:flex;gap:4px;flex-wrap:wrap}
+#dock .dk-loc button{background:#1f2937;color:#d1d5db;border:1px solid #374151;border-radius:999px;padding:1px 9px;font-size:11.5px;cursor:pointer}
+#dock .dk-loc button.on{background:#2563eb;border-color:#2563eb;color:#fff}
+#dockBody{height:210px;overflow:auto;padding:6px 14px 8px;font:12px/1.55 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap}
+#dock.dong #dockBody,#dock.dong .dk-loc{display:none}
+#dockBody .d{display:flex;gap:10px}
+#dockBody .g{color:#6b7280;flex:0 0 auto}
+#dockBody .n{color:#93c5fd;flex:0 0 auto;min-width:92px}
+#dockBody .l{color:#fca5a5}
+#dockMoi{display:none;position:absolute;right:26px;bottom:12px;background:#2563eb;color:#fff;border:0;border-radius:999px;padding:3px 10px;font-size:11.5px;cursor:pointer}
 .toast{position:fixed;right:18px;bottom:18px;background:#111827;color:#fff;padding:10px 14px;border-radius:10px;font-size:13px;max-width:520px;display:none;z-index:9}
 .toast.bad{background:#991b1b}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;place-items:center;z-index:8}.modal.on{display:grid}
@@ -76,65 +100,143 @@ tr.chon{cursor:pointer}tr.chon:hover td{background:#fafafa}
 .o-nho ul{margin:0;padding-left:18px}.o-nho li{margin:2px 0}
 .o-nho.can{background:var(--amber-bg);border-color:#fcd34d}.o-nho.can h4{color:var(--amber)}.o-nho.yen{background:var(--green-bg);border-color:#bbf7d0}.o-nho.yen h4{color:#166534}
 .nk{font-size:12.5px;max-height:150px;overflow:auto}.nk div{display:flex;gap:8px;padding:1px 0}.nk .g{color:var(--dim);font-variant-numeric:tabular-nums}.nk .l{color:#b91c1c}
-.bang th.c{white-space:normal;text-align:center;font-size:11.5px;line-height:1.25;width:74px}.bang td.c{text-align:center;vertical-align:middle}
+.bang th.c{white-space:nowrap;text-align:center;font-size:11.5px;line-height:1.25;width:52px;padding-left:4px;padding-right:4px}
+.bang-khung{max-height:calc(100vh - 300px);min-height:180px;overflow:auto}.bang-khung thead th{position:sticky;top:0;background:var(--card);z-index:2;box-shadow:0 1px 0 var(--border)}.bang td.c{text-align:center;vertical-align:middle}
 .o{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;font-size:13px;font-weight:700;background:#f3f4f6;color:#9ca3af}
 .o.ok{background:var(--green-bg);color:#166534}.o.run{background:var(--blue);color:#fff;animation:nhap 1.4s ease-in-out infinite}
 .o.warn{background:#f59e0b;color:#fff}.o.bad{background:#dc2626;color:#fff}@keyframes nhap{50%{opacity:.4}}
 .chu-giai{display:flex;gap:16px;flex-wrap:wrap;padding:10px 16px;font-size:12.5px;color:var(--dim);align-items:center}.chu-giai .o{width:20px;height:20px;font-size:11px;margin-right:4px;animation:none}
+.dk{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--border)}.dk b{min-width:72px}
+.btn.go{background:var(--green);border-color:var(--green);color:#fff}.btn.go:hover{background:#15803d}
+.ai-luoi{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:14px}@media(max-width:1050px){.ai-luoi{grid-template-columns:1fr}}
+.ai-the{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.ai-the.on{border:2px solid var(--blue);padding:13px 15px;background:#f8fbff}.ai-the h4{margin:0;font-size:16px}
+.ai-the .dong{display:grid;grid-template-columns:118px 1fr;gap:3px 10px;font-size:13px}.ai-the .dong div:nth-child(odd){color:var(--dim)}
+.ai-the input[type=text],.ai-the input[type=password]{width:100%}
+.chip.lon{font-size:13px;padding:3px 11px;font-weight:600}
+.dang-dung{display:grid;grid-template-columns:230px 1fr;gap:8px 14px;font-size:14px;align-items:center}.dang-dung div:nth-child(odd){color:var(--dim)}
+.link-cu{display:flex;gap:6px 8px;align-items:center;flex-wrap:wrap;padding:0 16px 12px;font-size:12.5px}
+.link-cu .lk{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--border);border-radius:999px;padding:3px 6px 3px 10px;background:#fff;cursor:pointer;max-width:340px}
+.link-cu .lk:hover{border-color:#2563eb}
+.link-cu .lk b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.link-cu .lk i{font-style:normal;color:#6b7280;white-space:nowrap}
+.link-cu .lk u{text-decoration:none;color:#9ca3af;padding:0 4px;border-radius:50%}
+.link-cu .lk u:hover{background:#fee2e2;color:#b91c1c}
+.mau-luoi{display:grid;grid-template-columns:minmax(360px,1fr) minmax(360px,1fr);gap:16px;align-items:start}
+@media (max-width:1050px){.mau-luoi{grid-template-columns:1fr}}
+.mau-nhom{font-weight:700;margin:14px 0 6px;font-size:12.5px;letter-spacing:.04em;text-transform:uppercase;color:#6b7280}
+.mau-nhom:first-child{margin-top:0}
+.mau-hang{display:grid;grid-template-columns:150px 1fr 62px;gap:10px;align-items:center;padding:5px 0}
+.mau-ds{max-height:340px;overflow:auto;border:1px solid var(--line,#e5e7eb);border-radius:8px}.mau-vid{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:center;padding:7px 10px;border-bottom:1px solid var(--line,#e5e7eb);cursor:pointer}.mau-vid:last-child{border-bottom:0}.mau-vid .ten{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mau-vid .tt{white-space:nowrap}
+.mau-hang label{font-weight:600}
+.mau-hang small{grid-column:1 / -1;color:#6b7280;margin-top:-4px}
+.mau-hang input[type=range]{width:100%;accent-color:#2563eb}
+.mau-hang output{font-variant-numeric:tabular-nums;text-align:right;font-weight:700}
+.mau-hang output.doi{color:#b45309}
+.mau-anh{width:100%;border-radius:10px;border:1px solid var(--border);display:block;background:#f3f4f6}
+.mau-nhan{display:grid;grid-template-columns:1fr 1fr;text-align:center;font-weight:700;color:#6b7280;margin-bottom:6px}
+.them-hang{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 16px}
+.btn.lon{padding:10px 18px;font-size:14.5px;font-weight:600}
+.hd-muc{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 16px;border-top:1px dashed var(--border);font-size:13px}
+.buoc3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:6px 16px 18px}@media(max-width:900px){.buoc3{grid-template-columns:1fr}}
+.buoc3 div{background:var(--gray-bg);border-radius:10px;padding:14px;color:#374151}.buoc3 b{display:block;margin-bottom:4px;color:var(--fg);font-size:14px}
+.ai-hang{display:grid;grid-template-columns:150px 1fr auto;gap:8px 14px;align-items:center;padding:10px 0;border-bottom:1px dashed var(--border)}.ai-hang:last-child{border-bottom:0}
+input[type=password]{font:inherit;padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:#fff;color:var(--fg)}
 </style>
 </head>
 <body>
 <aside class="sidebar">
-  <div class="brand"><div class="logo">AĐ</div><div><h1>THEO DÕI VIDEO</h1><p>Thạc sĩ Anh Đức</p></div></div>
+  <div class="brand"><img class="logo" src="/icon.png" alt="" style="background:none"><div><h1>DỰNG VIDEO</h1><p>Thạc sĩ Anh Đức</p></div></div>
   <nav class="nav" id="nav">
-    <button data-tab="theo-doi" class="active"><span class="ic" style="background:#ff4d6d">▤</span>Theo dõi<span class="cnt" id="cTheoDoi"></span></button>
-    <button data-tab="them"><span class="ic" style="background:#f59e0b">＋</span>Thêm video<span class="cnt" id="cThem"></span></button>
+    <button data-tab="theo-doi" class="active"><span class="ic" style="background:#ff4d6d">▶</span>Video<span class="cnt" id="cTheoDoi"></span></button>
     <button data-tab="canh"><span class="ic" style="background:#a78bfa">◎</span>Cảnh cần tạo<span class="cnt" id="cCanh"></span></button>
+    <button data-tab="ai"><span class="ic" style="background:#10b981">✦</span>Kết nối AI<span class="cnt" id="cAI"></span></button>
+    <button data-tab="mau"><span class="ic" style="background:#f59e0b">◐</span>Chỉnh màu</button>
+    <button data-tab="am"><span class="ic" style="background:#ec4899">♪</span>Âm thanh</button>
     <button data-tab="kho"><span class="ic" style="background:#38bdf8">▦</span>Kho cảnh · nhạc</button>
     <button data-tab="cai-dat"><span class="ic" style="background:#9ca3af">⚙</span>Cài đặt</button>
   </nav>
   <div class="side-foot"><span class="dot" id="sDot"></span><span id="sTxt">đang nối…</span><br><span id="sGg"></span></div>
 </aside>
 <div class="main">
-  <div class="topbar"><h2 id="tieuDe">Theo dõi</h2><span class="sub" id="phu"></span><span class="spacer"></span>
+  <div class="topbar"><h2 id="tieuDe">Video</h2><span class="sub" id="phu"></span><span class="spacer"></span><span id="mayTT" class="may-tt"></span>
     <button class="btn sm" data-act="lam_moi" title="Đọc lại Kho Thần Kinh và sheet danh sách video ngay bây giờ">↻ Cập nhật từ Google Sheet</button></div>
   <div class="content">
-    <div class="tab active" id="tab-theo-doi"></div>
-    <div class="tab" id="tab-them">
-      <div class="card"><h3>1. Lấy danh sách video <small>dán link thư mục Google Drive chứa video gốc, hoặc link sheet DANH SÁCH VIDEO oke</small></h3>
-        <div class="body"><div class="row"><input type="text" id="nguonLink" class="grow" placeholder="https://drive.google.com/drive/folders/…" spellcheck="false">
-          <button class="btn primary" data-act="doc_nguon">Đọc danh sách</button></div><div id="nguonKq"></div></div></div>
-      <div class="card"><h3>2. Hàng đợi <small>máy tự tải về và chuyển giọng nói thành chữ; phần biên tập do Claude làm</small></h3><div id="hangDoi"></div></div>
+    <div class="tab active" id="tab-theo-doi">
+      <div class="card" id="themKhung">
+        <div class="them-hang"><button class="btn primary lon" data-act="chon_tep">＋ Thêm video từ máy…</button><span class="muted">hoặc</span>
+          <input type="text" id="nguonLink" class="grow" placeholder="Dán link thư mục Google Drive chứa video gốc (hoặc link sheet DANH SÁCH VIDEO oke)" spellcheck="false">
+          <button class="btn" data-act="doc_nguon">Lấy từ Drive</button></div>
+        <div id="linkCu"></div>
+        <div id="nguonKq"></div>
+        <div id="hangDoi"></div>
+      </div>
+      <div id="theoDoiDong"></div>
     </div>
     <div class="tab" id="tab-canh"></div>
     <div class="tab" id="tab-kho">
       <div class="card"><h3>Kho cảnh · nhạc <small id="khoTom"></small><span class="spacer"></span>
         <div class="tabs2" id="khoLoai"><button class="btn sm on" data-kho="canh">Cảnh minh hoạ</button><button class="btn sm" data-kho="nhac">Nhạc nền</button><button class="btn sm" data-kho="sfx">Tiếng hiệu ứng</button></div></h3>
-        <div class="body"><p class="note">Kho này không tự dọn. Bấm <b>Xoá</b> là đưa file vào Thùng rác (lấy lại được). File đang được một lô chưa giao xong dùng thì không xoá được.</p>
+        <div class="body"><p class="note">Kho này không tự dọn. Bấm <b>Xoá</b> là đưa file vào Thùng rác (lấy lại được). File đang được một video chưa giao xong dùng thì không xoá được.</p>
           <div class="row"><input type="text" id="khoTim" class="grow" placeholder="Gõ để tìm theo tên, mô tả, từ khoá, mã TK…"><span class="muted" id="khoDem"></span></div></div>
         <div id="khoBang"></div></div>
     </div>
+    <div class="tab" id="tab-ai"></div>
+    <div class="tab" id="tab-mau"></div>
+    <div class="tab" id="tab-am"></div>
     <div class="tab" id="tab-cai-dat"></div>
   </div>
+  <div id="dock" class="dong"><div class="dk-dau" data-act="dock_mo"><b>▤ Nhật ký</b><span id="dockTom" class="muted" style="color:#9ca3af"></span>
+    <span class="dk-loc" id="dockLoc"></span><span style="flex:1"></span><span id="dockMuiTen">▲ mở</span></div>
+    <div style="position:relative"><div id="dockBody"></div><button id="dockMoi" data-act="dock_cuoi">↓ có dòng mới</button></div></div>
 </div>
 <div class="toast" id="toast"></div>
 <div class="modal" id="modal"><video id="xemVideo" controls autoplay></video></div>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const TEN_TAB = {'theo-doi':'Theo dõi','them':'Thêm video','canh':'Cảnh cần tạo','kho':'Kho cảnh · nhạc','cai-dat':'Cài đặt'};
-let S = null, tab = 'theo-doi', loChon = null, nhomChon = null, mo = {}, nguon = null, khoLoai = 'canh', khoDs = [], khoa = {};
+const TEN_TAB = {'theo-doi':'Video','canh':'Cảnh cần tạo','ai':'Kết nối AI','mau':'Chỉnh màu','am':'Âm thanh','kho':'Kho cảnh · nhạc','cai-dat':'Cài đặt'};
+let S = null, tab = 'theo-doi', loChon = null, nhomChon = null, mo = {}, nguon = null, khoLoai = 'canh', khoDs = [], khoa = {}, dangGo = false;
 const gb = x => (x || 0).toFixed(1).replace('.', ',') + ' GB';
 const phut = s => s ? Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0') : '';
 function toast(m, bad){ const t = $('toast'); t.textContent = m; t.className = 'toast' + (bad ? ' bad' : ''); t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', bad ? 9000 : 4500); }
 async function api(duong, d){ try{ const r = await fetch(duong, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(d || {})}); const j = await r.json(); if (j.msg) toast(j.msg, !j.ok); tick(); return j; } catch(e){ toast('Không gọi được máy chủ: ' + e, true); return {ok:false}; } }
-function moTab(t){ tab = t; document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === t)); document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.id === 'tab-' + t)); $('tieuDe').textContent = TEN_TAB[t]; if (t === 'kho') taiKho(); ve(); }
-const logViec = k => { const v = S.viec[k]; return v && v.log.length ? `<pre class="log">${esc(v.log.slice(-40).join('\n'))}${v.dang ? '\n…đang chạy' : ''}</pre>` : ''; };
+function moTab(t){ tab = t; dangGo = false; mauVe = false; document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === t)); document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.id === 'tab-' + t)); $('tieuDe').textContent = TEN_TAB[t]; if (t === 'kho') taiKho(); ve(); }
+// mọi thông báo của máy giờ nằm trong MỘT khung Nhật ký ở đáy cửa sổ (veDock) — chỗ cũ chỉ còn một dòng nhắc khi việc đang chạy / lỗi
+const logViec = k => { const v = S.viec[k]; if (!v || !v.log.length) return ''; const cuoi = v.log[v.log.length - 1];
+  return v.dang ? `<div class="muted" style="margin-top:6px">● đang chạy — ${esc(cuoi.slice(0, 120))} <a href="#" data-act="dock_mo_han">xem Nhật ký</a></div>`
+       : v.ket_qua === 'loi' ? `<div style="margin-top:6px;color:#b91c1c">✗ ${esc(cuoi.replace(/^✗ /, '').slice(0, 200))} <a href="#" data-act="dock_mo_han">xem Nhật ký</a></div>` : ''; };
+function gomGiao(los){                                     // tải lên Drive: MỘT dòng gọn cho mọi video (chi tiết nằm ở khung Nhật ký)
+  const v = los.map(l => [l, S.viec['giao:' + l.ten]]).filter(x => x[1] && x[1].log.length);
+  const dang = v.filter(x => x[1].dang), loi = v.filter(x => !x[1].dang && x[1].ket_qua === 'loi'), xong = v.filter(x => !x[1].dang && x[1].ket_qua === 'ok');
+  if (!dang.length && !loi.length) return '';
+  let h = '<div class="body" style="padding-top:8px;padding-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">';
+  if (dang.length) h += `<span class="muted">⬆ Đang tải lên Drive: còn <b>${dang.length}</b> video${xong.length ? ', xong ' + xong.length : ''}</span> `;
+  if (loi.length) h += `<span style="color:#b91c1c">✗ ${loi.length} video tải lên lỗi (${esc(loi.map(x => x[0].ten).join(', '))})</span> `;
+  return h + '<a href="#" data-act="dock_mo_han">xem Nhật ký</a></div>';
+}
+let dockCu = '', dockLoc = 'tat-ca', dockSo = 0;
+function veDock(){
+  const ds = S.nhat_ky_chung || [], dock = $('dock'), b = $('dockBody');
+  const nguon = [...new Set(ds.map(e => e.nguon))], loi = ds.filter(e => e.loi).length;
+  if (!nguon.includes(dockLoc)) dockLoc = 'tat-ca';
+  $('dockLoc').innerHTML = ['tat-ca', ...nguon].map(n => `<button class="${n === dockLoc ? 'on' : ''}" data-act="dock_loc" data-n="${esc(n)}">${n === 'tat-ca' ? 'Tất cả' : esc(n)}</button>`).join('');
+  $('dockTom').textContent = ds.length ? `· ${ds.length} dòng${loi ? ' · ' + loi + ' lỗi' : ''} · mới nhất ${ds[ds.length - 1].gio} ${ds[ds.length - 1].nguon}: ${ds[ds.length - 1].chu.slice(0, 70)}` : '· chưa có gì';
+  const xem = dockLoc === 'tat-ca' ? ds : ds.filter(e => e.nguon === dockLoc);
+  const html = xem.map(e => `<div class="d"><span class="g">${esc(e.gio)}</span><span class="n">${esc(e.nguon)}</span><span class="${e.loi ? 'l' : ''}">${esc(e.chu)}</span></div>`).join('') || '<span style="color:#6b7280">Chưa có thông báo nào.</span>';
+  if (html === dockCu) return;
+  // đang ở cuối thì theo dòng mới; đang cuộn lên đọc thì GIỮ NGUYÊN chỗ đang đọc, chỉ hiện nút "↓ có dòng mới"
+  const oCuoi = b.scrollHeight - b.scrollTop - b.clientHeight < 30, tren = b.scrollTop, lenCu = dockSo;
+  b.innerHTML = html; dockCu = html; dockSo = xem.length;
+  if (oCuoi) { b.scrollTop = b.scrollHeight; $('dockMoi').style.display = 'none'; }
+  else { b.scrollTop = tren; if (xem.length > lenCu) $('dockMoi').style.display = 'block'; }
+}
 function chonLo(ds){ if (!ds.length) return null; if (!ds.some(l => l.ten === loChon)) loChon = (ds.find(l => !l.da_giao_het) || ds[0]).ten; return ds.find(l => l.ten === loChon); }
-const nutLo = ds => `<div class="row" style="margin-bottom:12px">${ds.map(l => `<button class="btn sm" style="${l.ten === loChon ? 'background:#111827;color:#fff;border-color:#111827' : ''}" data-act="chon_lo" data-lo="${esc(l.ten)}">${esc(l.ten)} · ${l.so_video} video</button>`).join('')}</div>`;
+const nutLo = ds => `<div class="row" style="margin-bottom:12px">${ds.map(l => `<button class="btn sm" style="${l.ten === loChon ? 'background:#111827;color:#fff;border-color:#111827' : ''}" data-act="chon_lo" data-lo="${esc(l.ten)}">${esc(l.ten)}</button>`).join('')}</div>`;
 
-const COT = ['Chuyển thành chữ', 'Máy soạn sẵn', 'Làm đẹp hình', 'Biên tập · chọn cảnh', 'Kiểm · xem lại', 'Bạn tạo cảnh mới', 'Dựng video', 'Giao lên Drive'];
-const O = {xong: ['✓', 'ok', 'xong'], dang: ['●', 'run', 'đang làm'], ban: ['!', 'warn', 'chờ bạn'], loi: ['✕', 'bad', 'lỗi'], cho: ['○', '', 'chưa tới'], bo: ['–', '', 'lô này không cần']};
+const COT = ['Chuyển thành chữ', 'Máy soạn sẵn', 'Chỉnh màu', 'Biên tập · chọn cảnh', 'Kiểm · xem lại', 'Bạn tạo cảnh mới', 'Dựng video', 'Giao lên Drive'];
+const COT_NGAN = ['Chữ', 'Soạn', 'Màu', 'Biên tập', 'Kiểm', 'Tạo cảnh', 'Dựng', 'Giao'];   // tiêu đề cột ngắn; tên đầy đủ hiện khi rê chuột
+const O = {xong: ['✓', 'ok', 'xong'], dang: ['●', 'run', 'đang làm'], ban: ['■', 'warn', 'đã dừng — chờ bạn'], loi: ['✕', 'bad', 'lỗi'], cho: ['○', '', 'chưa tới'], bo: ['–', '', 'video này không cần']};
 const oBuoc = (s, ten) => `<span class="o ${O[s][1]}" title="${esc(ten)}: ${O[s][2]}">${O[s][0]}</span>`;
 // Mục Theo dõi gom theo THƯ MỤC DRIVE bạn gửi (lo.nguon), không tách theo lô đặt tên theo ngày; lô không có nguồn trong hàng đợi tự thành một nhóm.
 // Lô đã giao hết vẫn nằm ở đây cho tới khi bạn bấm “Xoá video đã tải lên Drive” (dọn lô → da_don).
@@ -168,54 +270,115 @@ function lucNay(g){
     for (const x of v){
       const c = x.cot;
       if (c[1] === 'dang') may.push('soạn sẵn bản lời ' + ten(x));
-      if (c[2] === 'dang') may.push('làm đẹp hình ' + ten(x));
+      if (c[2] === 'dang') may.push('chỉnh màu ' + ten(x));
       if (c[4] === 'dang') (x.dang_kiem || !x.cac_buoc.kiem_may ? may : claude).push((x.dang_kiem || !x.cac_buoc.kiem_may ? 'kiểm bản cắt ' : 'xem lại ') + ten(x));
       if (c[6] === 'dang') may.push('dựng ' + ten(x));
-      if (c[3] === 'dang') claude.push('biên tập, chọn cảnh ' + ten(x));
+      if (c[3] === 'dang' && !lo.dieu_phoi.ai) claude.push('biên tập, chọn cảnh ' + ten(x));
       if (x.loi) loi.push(ten(x));
     }
     const cho = v.filter(x => x.cot[5] === 'ban').length, tat = cc.bat && !cc.mo && v.every(x => x.cot[5] === 'ban');
     let t = '';
-    if (lo.tam_dung) t = `${v.filter(x => x.muc < 8).length} video đang <b>tạm dừng</b> (${esc(lo.tam_dung)}). Muốn làm tiếp thì nhắn Claude.`;
-    else if (tat) t = thieu ? `Tạo <b>${thieu} cảnh</b> còn thiếu (mục “Cảnh cần tạo”), dán link vào Kho Thần Kinh rồi nhắn Claude <b>“đã tạo xong cảnh”</b>.`
-                            : `Đã chọn cảnh xong, không thiếu cảnh nào. Nhắn Claude <b>“đã tạo xong cảnh”</b> để dựng.`;
-    else if (thieu) t = `Có thể tạo trước <b>${thieu} cảnh</b> đã biết là thiếu (mục “Cảnh cần tạo”). Claude còn đang làm ${v.length - cho} video khác.`;
+    const dp = lo.dieu_phoi, chuaGhi = dp.chua_ghi.length, dung = v.filter(x => x.muc === 7).length;
+    if (dp.ai) claude.push(dp.ai);
+    if (lo.tam_dung) t = `${v.filter(x => x.muc < 8).length} video đang <b>tạm dừng</b> (${esc(lo.tam_dung)}). Bấm <b>▶ Chạy</b> để làm tiếp.`;
+    else if (!dp.chay && !dp.xong && !tat && v.some(x => x.muc < 7)) t = `Video chưa chạy. Bấm <b>▶ Chạy</b> ở bảng dưới để máy và AI làm tiếp.`;
+    else if (tat) t = (thieu || chuaGhi) ? `Tạo <b>${thieu + chuaGhi} cảnh</b> còn thiếu (mục “Cảnh cần tạo”), dán link vào Kho Thần Kinh rồi bấm <b>✓ Đã tạo xong cảnh — chạy tiếp</b> ở trên bảng — hoặc bấm “Dựng bằng cảnh tạm”.`
+                            : `Đã chọn cảnh xong, không thiếu cảnh nào. Bấm <b>✓ Đã tạo xong cảnh — chạy tiếp</b> ở trên bảng để dựng.`;
+    else if (thieu) t = `Có thể tạo trước <b>${thieu} cảnh</b> đã biết là thiếu (mục “Cảnh cần tạo”). AI còn đang làm ${v.length - cho} video khác.`;
+    else if (dp.cho_ban) t = esc(dp.cho_ban);
+    else if ((cc.dung_lai || []).length) t = `Cảnh minh hoạ mới đã có link. Bấm <b>▶ Chạy tiếp — dựng lại với cảnh mới</b> để thay cảnh tạm trong video ${cc.dung_lai.join(', ')}.`;
+    else if (dung) t = `<b>${dung} video</b> đã dựng xong — xem thử rồi bấm <b>⬆ Giao lên Drive</b> ở bảng dưới.`;
     if (t){ viec.push(dau + t); can = true; }
   }
   const soXong = g.los.reduce((a, l) => a + l.videos.filter(x => x.muc >= 8).length, 0);
-  if (!con.length) viec.push(`Cả ${soXong} video đã giao lên Drive. Bảng vẫn giữ ở đây cho tới khi bạn bấm <b>🗑 Xoá video đã tải lên Drive</b>.`);
+  if (!con.length) viec.push(`Cả ${soXong} video đã giao lên Drive. Bảng vẫn giữ ở đây cho tới khi bạn bấm <b>🗑 Dọn video đã giao khỏi máy</b>.`);
   else if (!viec.length) viec.push('Chưa cần làm gì. Khi chọn cảnh xong, danh sách cảnh cần tạo sẽ hiện ở đây.');
   const li = (ds, rong) => ds.length ? '<ul>' + ds.map(t => `<li>${esc(t)}</li>`).join('') + '</ul>' : `<span class="muted">${rong}</span>`;
   return `<div class="luc-nay">
-    <div class="o-nho"><h4>Máy đang làm</h4>${li(may, con.some(l => l.day_chuyen) ? 'đang chờ việc tiếp theo' : 'dây chuyền đang nghỉ')}${loi.length ? `<div style="color:#b91c1c;margin-top:6px">Lỗi ở ${esc(loi.join(', '))} — Claude sẽ xem.</div>` : ''}</div>
-    <div class="o-nho"><h4>Claude đang làm</h4>${li(claude, 'không có video nào đang biên tập / xem lại')}</div>
+    <div class="o-nho"><h4>Máy đang làm</h4>${li(may, con.some(l => l.day_chuyen) ? 'đang chờ việc tiếp theo' : 'dây chuyền đang nghỉ')}${loi.length ? `<div style="color:#b91c1c;margin-top:6px">Lỗi ở ${esc(loi.join(', '))} — xem nhật ký bên dưới, sửa xong bấm “Thử lại video lỗi”.</div>` : ''}</div>
+    <div class="o-nho"><h4>AI đang làm</h4>${li([...new Set(claude)], 'không có video nào đang biên tập / xem lại')}<div class="muted" style="margin-top:6px">${(() => { const md = S.ai.mac_dinh.bien_tap, a = md && S.ai.ds.find(x => x.ten === md.ten); return a ? 'Đang dùng: <b>' + esc(a.nhan) + '</b> · ' + esc((a.kq && a.kq.ok && a.kq.model) || a.model_dung || 'model mặc định') : 'chưa có AI nào dùng được — xem mục Kết nối AI'; })()}</div></div>
     <div class="o-nho ${can ? 'can' : 'yen'}"><h4>Việc của bạn</h4>${viec.join('<div style="height:6px"></div>')}</div></div>`;
 }
 const nhatKy = lo => (lo.nhat_ky || []).length ? `<div class="card"><h3>Vừa xong gần đây · ${esc(lo.ten)} <small>nhật ký của máy, mới nhất ở trên</small></h3><div class="body nk">${lo.nhat_ky.map(e => `<div><span class="g">${esc(e.gio)}</span><span class="${e.loi ? 'l' : ''}">${esc(e.chu)}</span></div>`).join('')}</div></div>` : '';
 function veTheoDoi(){
-  const ds = dsNhom();
-  if (!ds.some(g => g.khoa === nhomChon)) nhomChon = (ds.find(g => g.los.some(l => !l.da_giao_het && !l.tam_dung)) || ds[0] || {}).khoa;
-  const g = ds.find(x => x.khoa === nhomChon);
-  if (!g) return $('tab-theo-doi').innerHTML = `<div class="card"><div class="empty">Không có thư mục video nào đang theo dõi. Thêm video ở mục “Thêm video” hoặc gửi link thư mục Drive cho Claude.</div></div>`;
-  const tt = ttNhom(g), xoa = g.los.filter(l => l.da_giao_het), dangXoa = S.viec.don_nhom && S.viec.don_nhom.dang;
-  let stt = 0; g.los.forEach(l => l.videos.forEach(x => x.stt = ++stt));
-  $('phu').textContent = g.ten + ' · ' + tt[1];
-  let h = `<div class="lo-hang">${ds.map(theNhom).join('')}</div>` + lucNay(g);
-  h += `<div class="card"><h3>${esc(g.ten)} <small>${stt} video${g.daDon ? ` · ${g.daDon} video khác đã xoá khỏi theo dõi` : ''} · bấm vào một video để xem cảnh đã chọn, số đo và ghi chú</small><span class="spacer"></span>
-    ${g.link ? `<button class="btn sm" data-act="mo_url" data-url="${esc(g.link)}">Mở thư mục Drive gốc</button>` : ''}
-    <button class="btn sm danger" data-act="don_nhom" data-nhom="${esc(g.khoa)}" ${dangXoa || !xoa.length ? 'disabled' : ''} title="${xoa.length ? 'Đưa video gốc, file trung gian và video đã edit của các video ĐÃ GIAO vào Thùng rác; các video đó rời mục Theo dõi' : 'Chưa có phần nào giao xong để xoá'}">🗑 Xoá video đã tải lên Drive</button></h3>
+  // MỘT bảng cố định: mọi video chưa dọn (cũ trước, mới sau) + các video vừa thêm còn đang chờ tải / đang chuyển thành chữ
+  const los = S.lo.filter(l => !l.da_don), coLo = new Set(los.map(l => l.ten));
+  const cho = S.hang_doi.filter(m => !coLo.has(m.lo));
+  const g = {khoa: 'tat-ca', ten: 'Tất cả video', link: '', los, daDon: 0};
+  let stt = 0; los.forEach(l => l.videos.forEach(x => x.stt = ++stt));
+  const dangChay = los.filter(l => l.dieu_phoi.chay), dungCho = l => !l.dieu_phoi.chay && l.cho_canh.bat && !l.cho_canh.mo && l.videos.some(x => x.cot[5] === 'ban') && l.videos.every(x => x.muc >= 7 || (x.cot[5] === 'ban' && x.cot[2] !== 'cho')),
+    // 5/12/2026: video đang chờ bạn tạo cảnh thì nút ▶ Chạy bỏ qua, KỂ CẢ khi bạn vừa bấm Dừng (trước đây bấm Dừng xong là nó lọt vào nút Chạy)
+    chayDuoc = los.filter(l => !l.dieu_phoi.chay && !l.xep_hang && !dungCho(l) && l.videos.some(x => x.muc < 7));
+  const dg = los.filter(l => l.videos.some(x => x.muc === 7)), xoa = los.filter(l => l.da_giao_het), dangXoa = S.viec.don_nhom && S.viec.don_nhom.dang;
+  const choCanh = los.filter(l => l.cho_canh.bat && !l.cho_canh.mo && l.videos.some(x => x.cot[5] === 'ban' && x.muc < 7)), dangMo = S.viec.mo_khoa && S.viec.mo_khoa.dang;
+  const thieuCanh = choCanh.reduce((a, l) => a + l.cho_canh.canh.filter(c => !c.co).length + l.dieu_phoi.chua_ghi.length, 0);
+  const conLay = S.hang_doi.filter(m => ['cho', 'dang_tai', 'da_tai', 'dang_chu'].includes(m.trang_thai));
+  const chayThat = dangChay.filter(l => !l.tam_ngung), dangNgung = dangChay.filter(l => l.tam_ngung), xepHang = los.filter(l => l.xep_hang), canDung = xepHang.concat(dangChay);
+  const dangLay = !S.hd_tam_dung && cho.some(m => ['cho', 'dang_tai', 'da_tai', 'dang_chu'].includes(m.trang_thai)), aiOk = S.ai.ds.some(a => a.co && a.bat);
+  $('phu').textContent = (stt + cho.length) ? `${stt + cho.length} video · ${chayThat.length || dangLay ? 'máy đang chạy' : dangNgung.length || (S.hd_tam_dung && conLay.length) ? 'đang tạm dừng' : 'máy đang nghỉ'}` : '';
+  let h = `<div class="card"><h3>Các video <small>${stt + cho.length ? 'bấm vào một video để xem cảnh đã chọn, số đo, ghi chú và các nút riêng của video đó' : 'video bạn thêm sẽ hiện ngay ở bảng này'}</small><span class="spacer"></span>
+    ${chayDuoc.length ? `<button class="btn sm go" data-act="chay_nhom" data-los="${esc(chayDuoc.map(l => l.ten).join('|'))}">▶ Chạy${chayDuoc.length > 1 ? ' cả ' + chayDuoc.length + ' video' : ''}</button>` : ''}
+    ${chayThat.length ? `<button class="btn sm" data-act="ngung_nhom" data-los="${esc(chayThat.map(l => l.ten).join('|'))}" title="Tạm dừng: máy đứng yên, không chiếm CPU; bấm Tiếp tục thì làm tiếp đúng chỗ đang dở">⏸ Tạm dừng${chayThat.length > 1 ? ' ' + chayThat.length + ' video' : chayThat.length ? ' ' + esc(chayThat[0].ten) : ''}</button>` : ''}
+    ${dangNgung.length ? `<button class="btn sm go" data-act="tiep_nhom" data-los="${esc(dangNgung.map(l => l.ten).join('|'))}">▶ Tiếp tục${dangNgung.length > 1 ? ' ' + dangNgung.length + ' video' : dangNgung.length ? ' ' + esc(dangNgung[0].ten) : ''}</button>` : ''}
+    ${canDung.length ? `<button class="btn sm danger" data-act="dung_nhom" data-los="${esc(canDung.map(l => l.ten).join('|'))}" title="Dừng hẳn: việc đang làm dở bị ngắt, video xếp hàng rời hàng; bấm ▶ Chạy thì làm tiếp">■ Dừng${canDung.length > 1 ? ' cả ' + canDung.length + ' video' : ''}</button>${chayThat.length ? `<span class="chip run">đang làm ${esc(chayThat[0].ten)}</span>` : dangNgung.length ? '<span class="chip warn">đang tạm dừng</span>' : ''}${xepHang.length ? `<span class="chip">${xepHang.length} video xếp hàng</span>` : ''}` : ''}
+    ${conLay.length ? (S.hd_tam_dung ? `<button class="btn sm go" data-act="hd_tiep">▶ Lấy tiếp ${conLay.length} video</button>` : `<button class="btn sm" data-act="hd_tam" title="Tạm dừng khâu tải video về + chuyển giọng nói thành chữ. Video đã tải xong không phải tải lại">⏸ Tạm dừng lấy video</button>`)
+      + `<button class="btn sm danger" data-act="hd_dung" data-n="${conLay.length}" title="Dừng hẳn khâu lấy video và bỏ các video chưa lấy xong khỏi danh sách">■ Dừng lấy · bỏ ${conLay.length} video</button>` : ''}
+    ${choCanh.length ? `<button class="btn sm go" data-act="mo_khoa_nhom" data-los="${esc(choCanh.map(l => l.ten).join('|'))}" ${dangMo ? 'disabled' : ''} title="Bạn đã tạo cảnh và dán link vào Kho Thần Kinh: máy tải cảnh về rồi dựng tiếp các video đang dừng chờ cảnh">✓ Đã tạo xong cảnh — chạy tiếp${choCanh.length > 1 ? ' ' + choCanh.length + ' video' : ''}</button>
+      <button class="btn sm" data-act="mo_khoa_nhom" data-tam="1" data-los="${esc(choCanh.map(l => l.ten).join('|'))}" ${dangMo ? 'disabled' : ''} title="Không chờ cảnh mới: khe nào thiếu thì dùng cảnh tạm, không có cảnh tạm thì bỏ khe">Dựng bằng cảnh tạm</button>
+      <span class="chip warn">${choCanh.filter(dungCho).length ? choCanh.filter(dungCho).length + ' video đã dừng · ' : ''}${thieuCanh ? 'còn ' + thieuCanh + ' cảnh chưa có link' : 'đủ cảnh'}</span>` : ''}
+    ${dg.length ? `<button class="btn sm primary" data-act="giao_nhom" data-los="${esc(dg.map(l => l.ten).join('|'))}">⬆ Giao ${dg.length} video lên Drive</button>` : ''}
+    <button class="btn sm danger" data-act="don_nhom" data-los="${esc(xoa.map(l => l.ten).join('|'))}" ${dangXoa || !xoa.length ? 'disabled' : ''} title="${xoa.length ? 'Đưa CẢ thư mục của các video ĐÃ GIAO (video gốc, file làm việc, bản đã dựng) vào Thùng rác — không để sót file nào trên máy' : 'Chưa có video nào giao xong để dọn'}">🗑 Dọn ${xoa.length || ''} video đã giao khỏi máy</button></h3>
     ${S.viec.don_nhom ? '<div class="body">' + logViec('don_nhom') + '</div>' : ''}
-    <table class="bang"><thead><tr><th>#</th><th>Video</th>${COT.map(t => `<th class="c">${t}</th>`).join('')}<th>Cảnh minh hoạ</th><th></th></tr></thead><tbody>`;
-  for (const lo of g.los) for (const x of lo.videos){
-    const k = lo.ten + '|' + x.n, co = x.canh.filter(c => c.so).length;
+    ${S.viec.mo_khoa && (S.viec.mo_khoa.dang || choCanh.length) ? '<div class="body">' + logViec('mo_khoa') + '</div>' : ''}
+    ${gomGiao(los)}
+    <div class="bang-khung" id="bangKhung"><table class="bang"><thead><tr><th>#</th><th>Video</th>${COT.map((t, i) => `<th class="c" title="${t}">${COT_NGAN[i]}</th>`).join('')}<th>Cảnh</th><th></th></tr></thead><tbody>`;
+  for (const lo of los) for (const x of lo.videos){
+    const k = lo.ten + '|' + x.n, co = x.canh.filter(c => c.so).length, dp = lo.dieu_phoi;
     h += `<tr class="chon" data-act="mo_dong" data-k="${esc(k)}"><td>${x.stt}</td>
-      <td>${x.tieu_de ? `<b>${esc(x.tieu_de)}</b>` : '<span class="muted">chưa đặt tiêu đề</span>'}<div class="muted">${esc(x.ma)}${x.dai ? ' · ' + phut(x.dai) : ''} · ${lo.khung === 'ngang' ? 'ngang 16:9' : 'dọc 9:16'} · ${esc(x.buoc)}${g.los.length > 1 ? ' · ' + esc(lo.ten) : ''}</div></td>
+      <td>${x.tieu_de ? `<b>${esc(x.tieu_de)}</b>` : `<b>${esc(lo.ten)}</b>`}<div class="muted">${esc(x.ma)}${x.dai ? ' · ' + phut(x.dai) : ''} · ${lo.khung === 'ngang' ? 'ngang 16:9' : 'dọc 9:16'} · ${esc(lo.tam_ngung ? '⏸ đang tạm dừng — bấm ▶ để chạy tiếp' : lo.xep_hang ? '⏳ xếp hàng — tới lượt sẽ tự chạy' : lo.tam_dung ? 'đã dừng' : x.buoc)}</div></td>
       ${x.cot.map((s, i) => `<td class="c">${oBuoc(s, COT[i])}</td>`).join('')}
-      <td>${x.canh.length ? co + ' cảnh' : '<span class="muted">chưa chọn</span>'}${x.thieu ? ` <span class="chip warn">thiếu ${x.thieu}</span>` : ''}</td><td class="muted">${mo[k] ? '▾' : '▸'}</td></tr>`;
-    if (mo[k]) h += `<tr><td colspan="${COT.length + 4}" class="ct">${chiTiet(x)}</td></tr>`;
+      <td>${x.canh.length ? co + ' cảnh' : '<span class="muted">chưa chọn</span>'}${x.thieu ? ` <span class="chip warn">thiếu ${x.thieu}</span>` : ''}</td>
+      <td class="muted" style="white-space:nowrap">${dp.chay ? (lo.tam_ngung ? `<button class="btn sm go" data-act="tiep_lo" data-lo="${esc(lo.ten)}" title="Tiếp tục video này từ chỗ đang dở">▶</button> ` : `<button class="btn sm" data-act="ngung_lo" data-lo="${esc(lo.ten)}" title="Tạm dừng video này (bấm ▶ thì chạy tiếp đúng chỗ đang dở)">⏸</button> `) + `<button class="btn sm danger" data-act="dung_lo" data-lo="${esc(lo.ten)}" title="Dừng hẳn video này">■</button> ` : lo.xep_hang ? `<span class="chip">xếp hàng</span> <button class="btn sm" data-act="bo_xep" data-lo="${esc(lo.ten)}" title="Bỏ video này khỏi hàng chờ (không chạy nữa cho tới khi bạn bấm ▶)">✕</button> ` : (dungCho(lo) ? '<span class="chip warn" title="Video đã dừng hẳn ở bước tạo cảnh, không chiếm máy. Tạo cảnh xong bấm “Đã tạo xong cảnh — chạy tiếp” ở trên bảng">■ đã dừng</span> ' : x.muc < 7 ? `<button class="btn sm go" data-act="chay_lo" data-lo="${esc(lo.ten)}" title="Chạy video này">▶</button> ` : '')}${x.xem ? `<button class="btn sm" data-act="xem" data-src="${esc(x.xem)}">▶ Xem</button> ` : ''}${mo[k] ? '▾' : '▸'}</td></tr>`;
+    if (mo[k]) h += `<tr><td colspan="${COT.length + 4}" class="ct">${dieuKhien(lo)}${chiTiet(x)}</td></tr>`;
   }
-  h += '</tbody></table><div class="chu-giai">' + ['xong', 'dang', 'ban', 'loi', 'cho', 'bo'].map(s => `<span>${oBuoc(s, '')}${O[s][2]}</span>`).join('') + '</div></div>';
-  $('tab-theo-doi').innerHTML = h + g.los.filter(l => !l.da_giao_het).map(nhatKy).join('');
+  for (const m of cho){                                     // vừa thêm: hiện ngay, trước cả lúc tải video về
+    const t = m.trang_thai, buoc1 = t === 'loi' ? 'loi' : (t === 'cho' ? 'cho' : 'dang');
+    h += `<tr><td>${++stt}</td><td><b>${esc(m.ten)}</b><div class="muted">${m.dai ? phut(m.dai) + ' · ' : ''}${m.ngang == null ? '' : (m.ngang ? 'ngang 16:9' : 'dọc 9:16') + ' · '}${esc(S.hd_tam_dung && t === 'cho' ? 'tạm dừng — chưa lấy' : (TT_HD[t] || [t])[0])}${m.loi ? ` — <span style="color:#991b1b">${esc(m.loi)}</span>` : ''}</div></td>
+      ${COT.map((ten, i) => `<td class="c">${oBuoc(i === 0 ? buoc1 : 'cho', ten)}</td>`).join('')}
+      <td><span class="muted">chưa chọn</span></td><td style="white-space:nowrap">${['cho', 'loi', 'san_sang'].includes(t) ? `<button class="btn sm" data-act="hd_bo" data-id="${esc(m.id)}" title="Bỏ video này khỏi danh sách">✕ bỏ</button>` : ''}</td></tr>`;
+  }
+  if (!stt) h += `<tr><td colspan="${COT.length + 4}"><div class="empty">Chưa có video nào. Bấm <b>＋ Thêm video từ máy…</b> ở trên hoặc dán link thư mục Google Drive — video sẽ hiện ngay ở bảng này, máy và AI tự làm lần lượt 8 bước.
+    ${aiOk ? '' : '<br><br>Chưa có AI nào dùng được để biên tập. <button class="btn sm" data-act="mo_tab" data-tab="ai">Mở mục Kết nối AI</button>'}</div></td></tr>`;
+  h += '</tbody></table></div><div class="chu-giai">' + ['xong', 'dang', 'ban', 'loi', 'cho', 'bo'].map(s => `<span>${oBuoc(s, '')}${O[s][2]}</span>`).join('') + '</div></div>';
+  if (los.length) h += '<div style="height:14px"></div>' + lucNay(g);   // khung Máy / AI / Việc của bạn: nằm DƯỚI bảng video (1/12/2026)
+  const cuon = $('bangKhung') ? $('bangKhung').scrollTop : 0;
+  $('theoDoiDong').innerHTML = h;
+  vuaKhung();                                             // đặt chiều cao khung TRƯỚC rồi mới trả lại vị trí cuộn (làm ngược thì bảng giật lên, không kéo tới video cuối được)
+  if ($('bangKhung')) $('bangKhung').scrollTop = cuon;                         // nhật ký từng video: khung Nhật ký chung ở đáy cửa sổ
+}
+function vuaKhung(){                                       // khung bảng video cao vừa tới mép khung Nhật ký: tiêu đề cột luôn nhìn thấy, cuộn video bên trong
+  const k = $('bangKhung'), d = $('dock'); if (!k) return;
+  let c = k.parentElement; while (c && c !== document.body && !/auto|scroll/.test(getComputedStyle(c).overflowY)) c = c.parentElement;
+  const tren = k.getBoundingClientRect().top + (c && c !== document.body ? c.scrollTop : 0);
+  const day = d ? d.getBoundingClientRect().top : innerHeight;
+  k.style.maxHeight = Math.max(200, day - tren - 64) + 'px';
+}
+addEventListener('resize', vuaKhung);
+if (window.ResizeObserver) new ResizeObserver(() => { const k = $('bangKhung'), c = k ? k.scrollTop : 0; vuaKhung(); if (k) k.scrollTop = c; }).observe($('dock'));   // mở / thu gọn khung Nhật ký → khung bảng co giãn theo
+function dieuKhien(lo){
+  const dp = lo.dieu_phoi, v = lo.videos, dung = v.filter(x => x.muc === 7).length, loi = v.filter(x => x.loi || x.cot[3] === 'loi').length, con = v.some(x => x.muc < 7);
+  const kGiao = 'giao:' + lo.ten, dangGiao = S.viec[kGiao] && S.viec[kGiao].dang;
+  let h = `<div class="dk"><b>${esc(lo.ten)}</b>`;
+  if (dp.chay) h += (lo.tam_ngung ? `<button class="btn sm go" data-act="tiep_lo" data-lo="${esc(lo.ten)}">▶ Tiếp tục</button>` : `<button class="btn sm" data-act="ngung_lo" data-lo="${esc(lo.ten)}">⏸ Tạm dừng</button>`) + `<button class="btn sm danger" data-act="dung_lo" data-lo="${esc(lo.ten)}">■ Dừng</button><span class="chip ${lo.tam_ngung ? 'warn' : 'run'}">${lo.tam_ngung ? 'đang tạm dừng' : 'đang chạy'}</span>`;
+  else if (lo.xep_hang) h += `<button class="btn sm" data-act="bo_xep" data-lo="${esc(lo.ten)}">✕ Bỏ xếp hàng</button><span class="chip">xếp hàng — tới lượt sẽ tự chạy</span>`;
+  else if (con) h += `<button class="btn sm go" data-act="chay_lo" data-lo="${esc(lo.ten)}">▶ Chạy</button>`;
+  if (dp.viec && !lo.xep_hang) h += `<span class="muted">${esc(dp.viec)}</span>`;
+  h += '<span class="spacer"></span>';
+  if (loi && !dp.chay) h += `<button class="btn sm" data-act="thu_lai" data-lo="${esc(lo.ten)}">↻ Thử lại ${loi} video lỗi</button>`;
+  if ((lo.cho_canh.dung_lai || []).length && !lo.day_chuyen) h += `<button class="btn sm go" data-act="dung_lai" data-lo="${esc(lo.ten)}" title="Cảnh minh hoạ mới đã có link trên Kho Thần Kinh — ghép cảnh thật vào và dựng lại">▶ Chạy tiếp — dựng lại với cảnh mới</button>`;
+  if (dung) h += `<button class="btn sm primary" data-act="giao" data-lo="${esc(lo.ten)}" ${dangGiao ? 'disabled' : ''}>⬆ Giao ${dung} video lên Drive</button>`;
+  if (lo.giao_dir) h += `<button class="btn sm" data-act="mo_tep" data-p="${esc(lo.giao_dir)}">Mở thư mục video đã dựng</button>`;
+  return h + '</div>' + (S.viec[kGiao] ? `<div class="body">${logViec(kGiao)}</div>` : '');
 }
 function chiTiet(x){
   let h = '';
@@ -223,30 +386,125 @@ function chiTiet(x){
     <div><b>giây ${c.giay}</b> · ${c.so ? 'cảnh ' + esc(c.so) : 'chưa có cảnh'} ${c.thieu ? (c.thieu.co ? `<span class="chip ok">cảnh mới ${esc(c.thieu.tk)} đã có</span>` : `<span class="chip warn">chờ tạo: ${esc(c.thieu.ten)} ${esc(c.thieu.tk)}</span>${c.thieu.tam ? ' <span class="muted">(đang dùng cảnh tạm)</span>' : ' <span class="muted">(không có cảnh tạm)</span>'}`) : ''}
     <div>${esc(c.ten)}</div><div class="muted">${esc(c.ly_do)}</div></div></div>`).join('');
   if (x.do) h += `<div style="margin-top:10px"><b>Số đo sau khi dựng</b><div class="kv" style="margin-top:4px"><div>Lệch hình–tiếng</div><div>${x.do.av_sau != null ? x.do.av_sau : x.do.av_truoc} ms</div><div>Phụ đề so với tiếng</div><div>${esc(x.do.phu_de || '')}</div><div>Mối cắt</div><div>${esc(x.do.cach || '')}</div><div>Lọc ồn</div><div>${esc(x.do.locon || '')}</div><div>Thẻ chữ</div><div>${esc(x.do.ovcheck || '')}</div></div></div>`;
-  if (x.bao_cao) h += `<div style="margin-top:10px"><b>Ghi chú của người biên tập</b><div class="muted" style="white-space:pre-wrap">${esc(x.bao_cao)}</div></div>`;
+  if (x.giao_tep || x.xem) h += `<div style="margin-top:10px"><button class="btn sm" data-act="xem" data-src="${esc(x.xem)}">▶ Xem video đã dựng</button></div>`;
+  if (x.soat){ const s = x.soat, sua = s.sua || [], bo = s.bo || [];
+    h += `<div style="margin-top:10px"><b>Soát chính tả phụ đề</b> <span class="muted">${s.ai ? esc(s.ai) + ' đã soát ' + (s.so_cau || 0) + ' câu' : (s.loi && s.loi.length ? 'AI chưa soát được — chỉ áp bảng từ mặc định' : 'chỉ áp bảng từ mặc định')} · ${esc(s.luc || '')}</span>
+      ${sua.length ? '<div style="margin-top:4px">' + sua.map(y => `<div>✎ <s class="muted">${esc(y.sai)}</s> → <b>${esc(y.dung)}</b> <span class="muted">${y.so_cho > 1 ? y.so_cho + ' chỗ · ' : ''}${esc(y.ly_do || '')}</span></div>`).join('') + '</div>' : '<div class="muted">Không thấy lỗi chính tả nào.</div>'}
+      ${bo.length ? '<div class="muted" style="margin-top:4px">Đề xuất KHÔNG tự áp (bạn xem có cần sửa tay): ' + bo.map(y => `“${esc(y.sai)}” → “${esc(y.dung)}” (${esc(y.bo)})`).join('; ') + '</div>' : ''}</div>`; }
+  if (x.bao_cao) h += `<div style="margin-top:10px"><b>Ghi chú của AI biên tập</b><div class="muted" style="white-space:pre-wrap">${esc(x.bao_cao)}</div></div>`;
   return h || '<span class="muted">Cảnh đã chọn, số đo và ghi chú của người biên tập sẽ hiện ở đây khi video biên tập xong.</span>';
 }
 function veCanh(){
   const ds = S.canh_can_tao, thieu = ds.filter(c => !c.co);
-  let h = `<div class="card"><h3>Cảnh cần tạo <small>${thieu.length} cảnh chưa có link / ${ds.length} cảnh các lô đang chờ</small><span class="spacer"></span>
+  let h = `<div class="card"><h3>Cảnh cần tạo <small>${thieu.length} cảnh chưa có link / ${ds.length} cảnh các video đang chờ</small><span class="spacer"></span>
     <button class="btn sm" data-act="mo_url" data-url="${esc(S.link_kho)}">Mở Kho Thần Kinh</button>
     <button class="btn sm primary" data-act="dong_bo_kho" ${S.viec.dong_bo_kho && S.viec.dong_bo_kho.dang ? 'disabled' : ''}>Cập nhật danh sách cảnh</button></h3>
-    <div class="body"><p class="note">Tạo cảnh xong thì dán link Drive vào cột “Link Drive” của đúng dòng TK trên Kho Thần Kinh. Máy chỉ ghi nhận tên, từ khoá, mô tả và link; video vẫn nằm trên Drive, lúc dựng mới tải cảnh cần dùng. Khi đủ, nhắn Claude <b>“đã tạo xong cảnh”</b> — cả lô chỉ dựng sau khi bạn báo.</p>${logViec('dong_bo_kho')}</div>`;
+    <div class="body"><p class="note">Tạo cảnh xong thì dán link Drive vào cột “Link Drive” của đúng dòng TK trên Kho Thần Kinh. Máy chỉ ghi nhận tên, từ khoá, mô tả và link; video vẫn nằm trên Drive, lúc dựng mới tải cảnh cần dùng. Khi đủ, bấm <b>“Đã tạo xong cảnh”</b> của video đó để dựng.</p>
+    ${S.lo.filter(l => !l.da_don && (l.cho_canh.dung_lai || []).length && !l.day_chuyen).map(l => `<div class="row" style="margin-bottom:8px"><b>${esc(l.ten)}</b>
+      <span class="muted">video ${l.cho_canh.dung_lai.join(', ')} đã dựng bằng cảnh tạm — cảnh mới đã có link</span>
+      <button class="btn sm go" data-act="dung_lai" data-lo="${esc(l.ten)}">▶ Chạy tiếp — dựng lại với cảnh mới</button></div>`).join('')}
+    ${S.lo.filter(l => !l.da_don && l.cho_canh.bat && !l.cho_canh.mo && l.videos.some(x => x.cot[5] === 'ban')).map(l => `<div class="row" style="margin-bottom:8px"><b>${esc(l.ten)}</b>
+      <span class="muted">${l.cho_canh.canh.filter(c => !c.co).length + l.dieu_phoi.chua_ghi.length} cảnh chưa có</span>
+      <button class="btn sm go" data-act="mo_khoa" data-lo="${esc(l.ten)}">✓ Đã tạo xong cảnh — dựng tiếp</button>
+      <button class="btn sm" data-act="mo_khoa" data-lo="${esc(l.ten)}" data-tam="1">Dựng bằng cảnh tạm</button></div>`).join('')}
+    ${logViec('mo_khoa')}${logViec('dong_bo_kho')}</div>`;
+  const chuaGhi = S.lo.filter(l => !l.da_don).flatMap(l => l.dieu_phoi.chua_ghi.map(c => ({...c, lo: l.ten})));
+  if (chuaGhi.length) h += `<div class="body"><p class="note"><b>${chuaGhi.length} cảnh thiếu chưa ghi được lên Kho Thần Kinh</b> vì chưa đăng nhập Google (Cài đặt → Đăng nhập Google). Đăng nhập xong máy sẽ tự ghi. Tạm thời:</p>
+    <table><tbody>${chuaGhi.map(c => `<tr><td><b>${esc(c.ten)}</b></td><td>${esc(c.tu_khoa)}<div class="muted">${esc(c.mo_ta)}</div></td><td>${esc(c.lo)} · video ${c.clip} · giây ${c.src_a}${c.tam ? ' <span class="muted">(tạm: ' + esc(c.tam) + ')</span>' : ''}</td></tr>`).join('')}</tbody></table></div>`;
   h += ds.length ? `<table><thead><tr><th>Mã</th><th>Tên cảnh</th><th>Từ khoá · mô tả</th><th>Cần cho</th><th>Tình trạng</th></tr></thead><tbody>` + ds.map(c => `<tr><td><b>${esc(c.tk)}</b><div class="muted">dòng ${c.dong || '?'}</div></td><td>${esc(c.ten)}</td>
     <td>${esc(c.tu_khoa)}<div class="muted">${esc(c.mo_ta)}</div></td><td>${c.can.map(k => `${esc(k.lo)} · video ${k.clip} · giây ${k.giay}${k.tam ? ' <span class="muted">(tạm: ' + esc(k.tam) + ')</span>' : ''}`).join('<br>')}</td>
-    <td>${c.co ? '<span class="chip ok">✓ đã nhập về máy</span>' : c.co_link ? '<span class="chip run">đã có link — chưa nhập</span>' : '<span class="chip warn">chưa tạo</span>'}</td></tr>`).join('') + '</tbody></table>' : '<div class="empty">Không có cảnh nào đang chờ tạo.</div>';
+    <td>${c.co ? '<span class="chip ok">✓ đã nhập về máy</span>' : c.co_link ? '<span class="chip run">đã có link — chưa nhập</span>' : '<span class="chip warn">chưa tạo</span>'}</td></tr>`
+    + (!c.co && !c.co_link && (c.goi_y || []).length ? `<tr><td></td><td colspan="4" style="padding-top:0"><span class="muted">Kho có cảnh gần giống — dùng luôn thay vì tạo mới:</span>
+      ${c.goi_y.map(g => `<button class="btn sm" style="margin:3px 4px 0 0" data-act="canh_dung_san" data-tk="${esc(c.tk)}" data-so="${esc(g.so)}" data-can="${esc(JSON.stringify(c.can))}" title="${esc(g.mo_ta || '')}">Dùng ${esc(g.so)} · ${esc(g.ten)}</button>`).join('')}</td></tr>` : '')).join('') + '</tbody></table>' : '<div class="empty">Không có cảnh nào đang chờ tạo.</div>';
   $('tab-canh').innerHTML = h + '</div>';
+}
+function veAI(){
+  if (dangGo) return;                                       // đang gõ model / khoá: đừng vẽ lại kẻo mất chữ
+  const A = S.ai, theo = t => A.ds.find(a => a.ten === t), dangKiem = t => A.dang_kiem.includes(t);
+  const dn = t => S.viec['dn:' + t] && S.viec['dn:' + t].dang;       // cửa sổ đăng nhập của AI này đang mở
+  const modelCua = a => (a.kq && a.kq.ok && a.kq.model) || a.model_dung || 'mặc định của CLI';
+  const tt = a => !a.co ? ['bad', 'Chưa cài trên máy'] : !a.bat ? ['', 'Đã tắt'] : dangKiem(a.ten) ? ['run', 'Đang kiểm tra…'] : !a.kq ? ['', 'Chưa kiểm tra'] : a.kq.ok ? ['ok', '✓ Đã kết nối'] : ['bad', '✗ Chưa kết nối'];
+  const dongVai = vai => {
+    const md = A.mac_dinh[vai], a = md && theo(md.ten), dau = theo(A.uu_tien[vai]);
+    if (!a) return `<span class="chip bad lon">chưa có AI nào dùng được</span> <span class="muted">kiểm tra kết nối ở các ô bên dưới</span>`;
+    return `<span><b style="font-size:15px">${esc(a.nhan)}</b> · model <b class="chon-duoc">${esc(modelCua(a))}</b>
+      ${md.chac ? '' : ' <span class="chip">chưa kiểm tra</span>'}
+      ${dau && dau.ten !== a.ten ? ` <span class="muted">— ${esc(dau.nhan)} đứng trước nhưng ${!dau.co ? 'chưa cài' : !dau.bat ? 'đang tắt' : 'chưa kết nối được'}, nên máy dùng ${esc(a.nhan)}</span>` : ''}</span>`;
+  };
+  const macDinh = (A.mac_dinh.bien_tap || {}).ten, soOk = A.ds.filter(a => a.co && a.bat && a.kq && a.kq.ok).length;
+  let h = `<div class="card"><h3>Đang dùng <small>AI đứng trước được gọi trước; AI nào lỗi hoặc không ra kết quả thì máy tự chuyển sang AI kế tiếp</small><span class="spacer"></span>
+      <button class="btn sm" data-act="ai_kiem_tra" data-ten="tat_ca" ${A.dang_kiem.length ? 'disabled' : ''}>↻ Kiểm tra lại tất cả</button></h3>
+    <div class="body"><div class="dang-dung"><div>Biên tập video <span class="muted">(cắt, sửa chữ, chọn cảnh, nhạc, tiêu đề)</span></div><div>${dongVai('bien_tap')}</div>
+      <div>Xem lại sau khi máy kiểm</div><div>${dongVai('xem_lai')}</div>
+      <div>Đã kết nối</div><div><b>${soOk}/${A.ds.length}</b> AI${A.dang_kiem.length ? ' <span class="chip run">đang kiểm tra ' + A.dang_kiem.map(t => esc(theo(t).nhan)).join(', ') + '…</span>' : ''}</div></div></div></div>
+    <div class="ai-luoi">`;
+  A.ds.forEach((a, i) => { const k = a.kq, t = tt(a), la = a.ten === macDinh;
+    h += `<div class="ai-the ${la ? 'on' : ''}"><div class="row"><h4>${esc(a.nhan)}${a.agy ? ' <small class="muted" style="font-weight:400;font-size:12.5px">qua Antigravity</small>' : ''}</h4>${la ? '<span class="chip run lon">★ đang dùng mặc định</span>' : ''}<span class="spacer"></span><span class="chip ${t[0]} lon">${t[1]}</span></div>
+      <div class="dong"><div>Thứ tự ưu tiên</div><div>số ${i + 1}</div>
+        <div>Model đang dùng</div><div><b class="chon-duoc">${esc(modelCua(a))}</b>${a.model ? '' : ' <span class="muted">(tự chọn)</span>'}</div>
+        <div>Kiểm tra lúc</div><div>${k ? esc(k.luc) + (k.ok ? ` · trả lời sau ${k.giay} giây` : '') : '—'}</div>
+        ${k && k.tai_khoan ? `<div>Tài khoản</div><div class="chon-duoc">${esc(k.tai_khoan)}</div>` : ''}
+        <div>Chương trình</div><div class="muted chon-duoc" title="${esc(a.lenh)}">${a.co ? esc(a.lenh.split('/').slice(-1)[0]) : 'chưa cài CLI'}</div></div>
+      ${k && !k.ok && a.co ? `<div class="chon-duoc" style="color:#991b1b;font-size:12.5px">${esc(k.loi)}</div>` : ''}
+      ${a.ten === 'claude' && (!a.co || (k && !k.ok)) ? `<div class="muted">Cách kết nối: bấm <b>🔑 Đăng nhập lại</b> bên dưới rồi đăng nhập trong trình duyệt.</div>` : ''}
+      ${a.ten === 'codex' && (!a.co || (k && !k.ok)) ? `<div class="muted">Cách kết nối: bấm <b>🔑 Đăng nhập lại</b> bên dưới (đăng nhập ChatGPT); hoặc đổi tên model ở ô dưới.</div>` : ''}
+      ${a.ten === 'gemini' && a.agy ? `<div class="muted">Dùng <b>Antigravity CLI</b> (lệnh agy), đăng nhập chung tài khoản Google với Antigravity — cùng cách với YouTube Comment Studio.${k && !k.ok ? ' Chưa kết nối: bấm <b>🔑 Đăng nhập lại</b> bên dưới rồi đăng nhập Google.' : ''}</div>` : ''}
+      ${a.ten === 'gemini' && !a.agy ? `<div class="muted">Máy chưa có Antigravity CLI (agy) nên dùng lệnh gemini — cần khoá API vì Google không cho tài khoản cá nhân đăng nhập lệnh này.</div>
+        <input type="password" id="gemKey" placeholder="${a.co_khoa ? 'đã có khoá API — dán khoá mới để thay' : 'dán khoá API Gemini (lấy ở aistudio.google.com)'}" autocomplete="off">` : ''}
+      <input type="text" data-ai-model="${a.ten}" value="${esc(a.model)}" placeholder="model riêng (để trống = tự chọn)" spellcheck="false" ${a.models.length ? `list="dsModel-${a.ten}"` : ''}>
+      ${a.models.length ? `<datalist id="dsModel-${a.ten}">${a.models.map(m => `<option value="${esc(m[0])}">${esc(m[1])}</option>`).join('')}</datalist>` : ''}
+      ${a.co && !(a.ten === 'gemini' && !a.agy) ? (a.dn ? `<div class="note" style="margin:0">${a.dn.da_gui ? '<b>Đã nhận mã, đang xác nhận…</b>' : a.ten === 'gemini'
+            ? `<b>Trình duyệt đang mở trang Google${a.dn.con != null ? ` — còn ${a.dn.con} giây` : ''}.</b> Chọn Gmail → bấm Cho phép → trang hiện một <b>mã</b>: bấm nút <b>sao chép</b> cạnh mã là xong, ứng dụng tự nhận. (Hoặc dán mã vào ô dưới rồi bấm Gửi mã.)`
+            : `<b>Đang chờ bạn đăng nhập trong trình duyệt…</b> Chọn tài khoản rồi bấm Cho phép. Xong ứng dụng tự cập nhật.
+          <div style="margin-top:6px">Nếu trang đó hiện một <b>mã</b> và bảo dán vào ứng dụng: sao chép mã rồi dán vào đây.</div>`}
+          <div class="row" style="margin-top:6px"><input type="text" id="dnMa-${a.ten}" placeholder="Dán mã đăng nhập vào đây" style="flex:1;min-width:0" autocomplete="off">
+          <button class="btn sm go" data-act="ai_dang_nhap_ma" data-ten="${a.ten}">Gửi mã</button></div>
+          <div class="row" style="margin-top:6px">${a.dn.url ? `<button class="btn sm primary" data-act="mo_dn" data-url="${esc(a.dn.url)}">Mở lại trang đăng nhập</button>` : ''}
+          <button class="btn sm" data-act="ai_dang_nhap_huy" data-ten="${a.ten}">Huỷ</button></div></div>`
+        : `<div class="row"><button class="btn sm ${k && !k.ok ? 'go' : ''}" data-act="ai_dang_nhap" data-ten="${a.ten}" ${dn(a.ten) ? 'disabled' : ''} title="Mở trang đăng nhập trong trình duyệt">🔑 Đăng nhập lại</button>
+          <button class="btn sm" data-act="ai_dang_nhap" data-ten="${a.ten}" data-doi="1" ${dn(a.ten) ? 'disabled' : ''} title="Đăng xuất tài khoản đang dùng rồi mở trang đăng nhập để chọn tài khoản khác">⇄ Đổi tài khoản</button></div>`) : ''}
+      ${S.viec['dn:' + a.ten] && S.viec['dn:' + a.ten].log.length ? `<div class="muted">${esc(S.viec['dn:' + a.ten].log.filter(l => !l.startsWith('Đang hỏi thử')).slice(-1)[0] || '')}</div>` : ''}
+      <div class="row" style="margin-top:auto"><button class="btn sm primary" data-act="ai_kiem_tra" data-ten="${a.ten}" ${!a.co || dangKiem(a.ten) ? 'disabled' : ''}>Kiểm tra kết nối</button>
+        <button class="btn sm" data-act="ai_mac_dinh" data-ten="${a.ten}" ${i === 0 && !(A.vai.bien_tap || []).length && !(A.vai.xem_lai || []).length ? 'disabled' : ''} title="Đưa lên đầu thứ tự cho cả biên tập lẫn xem lại">Đặt làm mặc định</button>
+        <span class="spacer"></span><label class="muted"><input type="checkbox" data-ai-bat="${a.ten}" ${a.bat ? 'checked' : ''}> cho dùng</label></div></div>`; });
+  const vaiChon = vai => `<select data-vai="${vai}"><option value="">theo thứ tự ưu tiên chung</option>${A.ds.map(a => `<option value="${a.ten}" ${(A.vai[vai] || [])[0] === a.ten ? 'selected' : ''}>${esc(a.nhan)} trước</option>`).join('')}</select>`;
+  h += `</div><div class="card"><h3>Tuỳ chỉnh <small>đổi model, khoá, hoặc cho mỗi việc một AI riêng — sửa xong bấm Lưu</small></h3><div class="body"><div class="kv">
+      <div>AI biên tập</div><div>${vaiChon('bien_tap')}</div>
+      <div>AI xem lại</div><div>${vaiChon('xem_lai')}</div>
+      <div>Mỗi lượt AI làm tối đa</div><div><input type="number" id="aiPhut" value="${A.phut_toi_da}" min="5" max="180" style="width:80px"> phút</div></div>
+    <div class="row" style="margin-top:12px"><button class="btn primary" data-act="ai_luu">Lưu</button>
+      <span class="muted">Ứng dụng không giữ mật khẩu: Claude và GPT tự đăng nhập bằng lệnh của chúng; khoá Gemini chỉ lưu trên máy này.</span></div></div></div>`;
+  $('tab-ai').innerHTML = h;
 }
 function veCaiDat(){
   const lo = chonLo(S.lo), g = S.google;
-  let h = `<div class="card"><h3>Kết nối Google <small>dùng chung đăng nhập với phần mềm Ghép video Flow</small></h3><div class="body">${g.ok ? `<span class="chip ok">✓ đã đăng nhập ${esc(g.email)}</span>` : `<span class="chip bad">chưa đọc được Google</span> <span class="muted">${esc(g.loi)}</span>`}
+  if (dangGo) return;                                       // đang gõ trong ô cài đặt: đừng vẽ lại kẻo mất chữ
+  const M = S.may;
+  let h = `<div class="card"><h3>Kết nối Google <small>đăng nhập riêng của ứng dụng — cần cho việc GHI: thêm cảnh thiếu vào Kho Thần Kinh, giao video lên Drive, ghi sheet danh sách</small></h3><div class="body">
+    ${g.ok && g.dich_vu ? `<span class="chip warn">tài khoản máy</span> <span class="muted">ghi được cảnh thiếu vào Kho Thần Kinh; <b>chưa giao video lên Drive được</b> — cần đăng nhập Gmail của bạn ở dưới</span>`
+      : g.ok ? `<span class="chip ok">✓ đã đăng nhập ${esc(g.email)}</span>` : `<span class="chip warn">chưa đăng nhập</span> <span class="muted">vẫn đọc được kho cảnh, nhạc và tải cảnh chia sẻ công khai</span>`}
+    ${g.doc_kho ? '<span class="chip ok">đọc được Kho Thần Kinh</span>' : '<span class="chip bad">chưa đọc được Kho Thần Kinh</span>'}
     <span class="muted"> · cập nhật lúc ${S.cap_nhat ? new Date(S.cap_nhat * 1000).toLocaleTimeString('vi-VN') : '—'}</span>
-    <div class="row" style="margin-top:8px"><button class="btn sm" data-act="mo_url" data-url="${esc(S.link_ds)}">Mở sheet danh sách video</button><button class="btn sm" data-act="mo_url" data-url="${esc(S.link_kho)}">Mở Kho Thần Kinh</button></div></div></div>`;
+    <div class="row" style="margin-top:8px">${g.ok && !g.dich_vu ? '<button class="btn sm" data-act="google_dang_xuat">Đăng xuất</button>'
+      : (g.co_client ? '<button class="btn sm primary" data-act="google_dang_nhap">Đăng nhập Google</button><button class="btn sm" data-act="google_client">Đổi file OAuth client…</button>'
+                     : '<button class="btn sm primary" data-act="google_client">1. Chọn file OAuth client (JSON)…</button><span class="muted">tạo một lần trên Google Cloud — xem HUONG-DAN-GOOGLE.md trong thư mục ứng dụng</span>')}
+      <button class="btn sm" data-act="mo_url" data-url="${esc(S.link_ds)}">Mở sheet danh sách video</button><button class="btn sm" data-act="mo_url" data-url="${esc(S.link_kho)}">Mở Kho Thần Kinh</button></div>
+    ${logViec('google')}</div></div>`;
+  h += `<div class="card"><h3>Cách chạy trên máy này</h3><div class="body"><div class="kv">
+    <div>Thêm video xong tự chạy biên tập</div><div><label><input type="checkbox" id="mTuChay" ${M.tu_chay ? 'checked' : ''}> bật</label></div>
+    <div>Video không cần cảnh mới thì tự dựng, không chờ bấm <span class="muted">(video có cảnh phải tạo luôn chờ bạn bấm “Đã tạo xong cảnh”)</span></div><div><label><input type="checkbox" id="mTuMo" ${M.tu_mo_khoa_canh ? 'checked' : ''}> bật</label></div>
+    <div>Chạy từng video một <span class="muted">(xong video này mới tới video khác; đang chờ bạn tạo cảnh thì nhường cho video kế tiếp)</span></div><div><label><input type="checkbox" id="mTungVideo" ${M.tung_video ? 'checked' : ''}> bật — bỏ tick thì nhiều video cùng chạy</label></div>
+      <div>Tên người edit ghi vào sheet</div><div><input type="text" id="mNguoi" value="${esc(M.nguoi_edit)}" style="width:230px"></div>
+      <div>Soát chính tả phụ đề trước khi gắn vào video</div><div><label><input type="checkbox" id="mSoat" ${M.soat_bat ? 'checked' : ''}> nhờ Gemini soát (không dùng được thì AI kế tiếp)</label></div>
+      <div>Từ luôn sửa trong phụ đề</div><div><input type="text" id="mSoatTu" value="${esc(M.soat_tu)}" style="width:100%;max-width:560px" placeholder="chữ sai = chữ đúng; chữ sai = chữ đúng"><div class="muted">Gặp chữ bên trái là luôn sửa thành chữ bên phải, ngăn các cặp bằng dấu chấm phẩy. Ví dụ: Thạc sĩ Đức = Thạc sĩ Anh Đức</div></div>
+    <div>Thư mục dữ liệu (video, nhạc, kho chữ)</div><div class="chon-duoc">${esc(M.du_lieu)} <button class="btn sm" data-act="mo_tep" data-p="${esc(M.du_lieu)}">Mở</button></div>
+    <div>Nơi đặt video đã dựng</div><div class="chon-duoc">${esc(M.thu_muc_giao)}</div></div>
+    <div class="row" style="margin-top:10px"><button class="btn primary" data-act="may_luu">Lưu</button><button class="btn" data-act="dong_bo_nhac">Cập nhật kho nhạc từ Sheet</button></div>${logViec('dong_bo_nhac')}</div></div>`;
   if (lo){
     const c = lo.cai_dat, p = c.phu_de || {}, cat = c.cat || {};
     const sfx = Object.entries(c.sfx || {}).map(([k, x]) => `<div>${esc({title:'Khi tiêu đề bay vào', broll:'Khi chuyển sang cảnh minh hoạ', like:'Nút thả tim', follow:'Nút theo dõi'}[k] || k)}</div><div>${esc(x[0])} · to ${x[1]} LUFS${x[2] ? ' · lệch ' + x[2] + ' s' : ''}</div>`).join('');
     const nhac = Object.entries(c.nhac_tung_video || {}).sort((a, b) => a[0] - b[0]).map(([n, t]) => `<div>Video ${n}</div><div>${esc(t)}</div>`).join('');
-    h += `<div class="card"><h3>Cài đặt của lô</h3><div class="body">${nutLo(S.lo)}<p class="muted">Chỉ để xem. Muốn đổi thì nhắn Claude (ví dụ “nhạc nhỏ hơn 2 dB”).</p>
+    h += `<div class="card"><h3>Cài đặt của video</h3><div class="body">${nutLo(S.lo)}<p class="muted">Chỉ để xem. Muốn đổi thì sửa file config.json trong thư mục của video.</p>
       <b>Hình</b><div class="kv" style="margin:4px 0 12px"><div>Khung hình</div><div>${esc(c.khung)}</div><div>Tốc độ nói</div><div>× ${c.toc_do}</div><div>Khoảng lặng dài nhất được giữ</div><div>${cat.max_gap != null ? cat.max_gap + ' s' : '—'}</div></div>
       <b>Phụ đề</b><div class="kv" style="margin:4px 0 12px"><div>Phông chữ · cỡ</div><div>${esc(p.font || '')} · ${p.size || ''}</div><div>Màu chữ nhấn</div><div><span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${esc(p.hl || '#fff')};border:1px solid #9ca3af;vertical-align:middle"></span> ${esc(p.hl || '')}</div><div>Mỗi dòng tối đa</div><div>${p.max_words || ''} chữ · ${p.max_chars || ''} ký tự</div><div>Cách mép dưới</div><div>${p.margin_v || ''} px</div></div>
       <b>Nhạc nền</b><div class="kv" style="margin:4px 0 12px"><div>Bài mặc định</div><div>${esc(c.nhac_mac_dinh || 'không')}</div><div>Mức nhạc so với bản dựng</div><div>${c.nhac_muc} dB (trước khi tự hạ)</div><div>Tự hạ nhạc khi có giọng nói</div><div>tỉ lệ ${c.nhac_ha}</div>${nhac}</div>
@@ -256,21 +514,146 @@ function veCaiDat(){
   }
   $('tab-cai-dat').innerHTML = h;
 }
-const TT_HD = {cho:['chờ tải',''], dang_tai:['đang tải về','run'], da_tai:['đã tải','run'], dang_chu:['đang chuyển giọng thành chữ','run'], san_sang:['sẵn sàng — nhắn Claude “làm hàng đợi”','ok'], loi:['lỗi','bad']};
-function veThem(){
-  const hd = S.hang_doi;
-  $('hangDoi').innerHTML = (hd.length ? `<table><thead><tr><th>Video</th><th>Thêm lúc</th><th>Lô</th><th>Tình trạng</th><th></th></tr></thead><tbody>` + hd.map(m => `<tr><td><b>${esc(m.ten)}</b><div class="muted">${esc(m.thu_muc)}${m.dai ? ' · ' + phut(m.dai) : ''} · ${m.ngang ? 'ngang' : 'dọc'}</div></td><td>${esc(m.them_luc)}</td><td>${esc(m.lo)}</td>
-    <td><span class="chip ${TT_HD[m.trang_thai][1]}">${TT_HD[m.trang_thai][0]}</span><div class="muted">${esc(m.loi)}</div></td><td><button class="btn sm" data-act="hd_bo" data-id="${esc(m.id)}">bỏ</button></td></tr>`).join('') + '</tbody></table>' : '<div class="empty">Hàng đợi trống.</div>') + `<div class="body">${logViec('hang_doi')}</div>`;
+const TT_HD = {cho:['chờ tới lượt',''], dang_tai:['đang tải về','run'], da_tai:['đã tải','run'], dang_chu:['đang chuyển giọng thành chữ','run'], san_sang:['đã có chữ — sẵn sàng biên tập','ok'], loi:['lỗi','bad']};
+// ---------------------------------------------------------------- tab Chỉnh màu (chỉnh màu tổng thể cả khung — scripts/chinh_mau.py)
+let mauVe = false, mauT = null, mauAnh = '', mauDay = '', mauLo = '', mauDang = false, dangKeo = false;
+const MAU_O = [
+  ['Cả khung hình', [
+    ['sang', 'Độ sáng', -100, 100, 'Sáng hơn (dương) hoặc tối đi (âm).'],
+    ['tuong_phan', 'Tương phản', -100, 100, 'Chỗ sáng sáng hơn, chỗ tối tối hơn (dương) hoặc dịu đi (âm).'],
+    ['suc_song', 'Độ rực màu', -100, 100, 'Màu tươi hơn (dương) hoặc nhạt đi (âm). Ưu tiên chỗ màu còn nhạt nên da không bị cháy đỏ.'],
+    ['nhiet', 'Nhiệt độ màu', -100, 100, 'Âm là lạnh (ngả xanh), dương là ấm (ngả vàng).'],
+    ['trang', 'Làm trắng', 0, 100, 'Rút bớt sắc vàng và nâng sáng da, nền. 0 là không làm; hình bị vàng thử 30–50.']]]];
+const MAU_MAT = [
+  ['mat_hong', 'Hồng hào', -100, 100, 'Thêm sắc hồng và độ đậm cho da (dương); âm là bớt đỏ. Mặt nhợt thử 40–70.'],
+  ['mat_am', 'Độ ấm da', -100, 100, 'Dương là da ấm, ngả vàng nắng; âm là da lạnh hơn.'],
+  ['mat_sang', 'Sáng da', -100, 100, 'Da sáng lên (dương) hoặc tối đi (âm).']];
+function mauDoc(){
+  const t = {bat: $('mauBat').checked, mat_bat: $('mauMatBat').checked};
+  MAU_O.forEach(g => g[1].forEach(o => t[o[0]] = parseInt($('mau_' + o[0]).value)));
+  MAU_MAT.forEach(o => t[o[0]] = parseInt($('mau_' + o[0]).value));
+  return t;
+}
+let mauChon = new Set(), mauDsCu = '';
+function veMauTienDo(){
+  const o = $('mauDs'); if (!o) return;
+  const los = S.lo.filter(l => !l.da_don && l.videos.length);
+  const phut = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ' phút ' + (s % 60) + ' giây'; };
+  const gio = t => new Date(t * 1000).toLocaleTimeString('vi-VN', {hour: '2-digit', minute: '2-digit'});
+  const ban = l => (l.sua_mau && l.sua_mau.chay) || l.sua_mau_cho;          // đang sửa hoặc đang chờ: không chọn thêm được
+  const duoc = los.filter(l => l.sua_mau_duoc && !ban(l));
+  [...mauChon].forEach(t => { if (!duoc.some(l => l.ten === t)) mauChon.delete(t); });
+  const cho = los.filter(l => l.sua_mau_cho).length, dang = los.find(l => l.sua_mau && l.sua_mau.chay);
+  const tt = l => { const m = l.sua_mau;
+    if (m && m.chay) return `<span class="chip run">⏳ đang sửa: ${esc(m.buoc)} · ${phut(Date.now() / 1000 - m.bat_dau)}</span>`;
+    if (l.sua_mau_cho) return '<span class="chip">chờ tới lượt</span>';
+    if (!l.sua_mau_duoc) return `<span class="muted">${l.dieu_phoi && l.dieu_phoi.chay ? 'đang chạy' : 'chưa dựng xong'}</span> <button class="btn sm" data-act="mau_lam_lai" data-ten="${esc(l.ten)}" title="Làm lại bước Chỉnh màu theo thông số đã lưu rồi dựng tiếp như thường">↻ làm lại màu</button>`;
+    if (m && m.loi) return `<span class="chip bad" title="${esc(m.loi)}">⚠ lỗi: ${esc(m.loi.slice(0, 60))}</span>`;
+    if (m && m.xong) return `<span class="muted">✅ đã sửa lúc ${gio(m.xong)} (${phut(m.xong - m.bat_dau)})</span>`;
+    return '<span class="muted">đã dựng xong</span>'; };
+  const h = `<div class="mau-nhom" style="margin-top:14px">Sửa màu video đã dựng</div>
+    <p class="note" style="margin:4px 0 8px">Tích các video muốn sửa rồi bấm nút. Máy dùng thông số <b>đã lưu</b>, chỉ sửa màu phần hình (giữ nguyên cắt, phụ đề, cảnh, nhạc), làm lần lượt từng video, mỗi video khoảng 4–5 phút (bật chỉnh da mặt thì lâu hơn 1–2 phút).</p>
+    <div class="row" style="margin-bottom:6px"><button class="btn sm" data-act="mau_chon_het">${duoc.length && mauChon.size === duoc.length ? 'Bỏ chọn hết' : 'Chọn tất cả'}</button>
+      <button class="btn primary" data-act="mau_nhieu" ${mauChon.size ? '' : 'disabled'}>🎨 Sửa màu ${mauChon.size || ''} video đã chọn</button>
+      ${cho ? `<button class="btn sm" data-act="mau_bo_hang">✕ Bỏ ${cho} video đang chờ</button>` : ''}
+      ${dang || cho ? `<span class="muted">${dang ? 'đang sửa 1 video' : ''}${dang && cho ? ' · ' : ''}${cho ? cho + ' video chờ' : ''}</span>` : ''}</div>
+    <div class="mau-ds">${los.map(l => `<label class="mau-vid"><input type="checkbox" data-mauchon="${esc(l.ten)}" ${mauChon.has(l.ten) ? 'checked' : ''} ${l.sua_mau_duoc && !ban(l) ? '' : 'disabled'}>
+      <span class="ten">${esc(l.videos[0].tieu_de || l.ten)} <small class="muted">${esc(l.ten)}</small></span><span class="tt">${tt(l)}</span></label>`).join('')}</div>`;
+  if (h !== mauDsCu){ o.innerHTML = h; mauDsCu = h; }
+}
+document.addEventListener('change', e => {
+  const t = e.target.dataset && e.target.dataset.mauchon; if (!t) return;
+  if (e.target.checked) mauChon.add(t); else mauChon.delete(t);
+  veMauTienDo();
+});
+function veMau(){
+  mauVe = true;
+  const M = S.mau, md = M.mac_dinh; mauT = mauT || {...M.tham};
+  const los = S.lo.filter(l => !l.da_don && l.videos.length);
+  if (!los.some(l => l.ten === mauLo)) mauLo = (los[0] || {}).ten || '';
+  const hang = o => `<div class="mau-hang"><label for="mau_${o[0]}">${o[1]}</label><input type="range" id="mau_${o[0]}" min="${o[2]}" max="${o[3]}" step="1" value="${mauT[o[0]]}" data-mau="${o[0]}">
+      <output id="mauSo_${o[0]}" class="${mauT[o[0]] !== md[o[0]] ? 'doi' : ''}">${mauT[o[0]]}</output>${o[4] ? `<small>${o[4]}</small>` : ''}</div>`;
+  $('tab-mau').innerHTML = `<div class="mau-luoi">
+    <div class="card"><h3>Chỉnh màu cả khung hình <small>áp cho mọi video làm từ lúc bấm Lưu</small></h3><div class="body">
+      <p class="note" style="margin-top:0">Chỉnh màu đều cho <b>cả khung hình</b>, chạy trên máy này, <b>không gửi lên AI nào</b>. Số màu cam là số đã khác mặc định.</p>
+      <div class="mau-hang" style="grid-template-columns:150px 1fr"><label>Bật chỉnh màu</label><label style="font-weight:400"><input type="checkbox" id="mauBat" ${mauT.bat ? 'checked' : ''}> tắt thì giữ nguyên hình đã cân màu, bỏ qua các mức bên dưới</label></div>
+      ${MAU_O.map(g => `<div class="mau-nhom">${g[0]}</div>` + g[1].map(hang).join('')).join('')}</div></div>
+    <div class="card"><h3>Chỉnh màu da mặt <small>chỉ vùng mặt và cổ · bật hoặc tắt tuỳ ý</small></h3><div class="body">
+      <p class="note" style="margin-top:0">Dùng khi <b>mặt bị nhợt</b> mà không muốn đổi màu nền. Máy dò khuôn mặt (2 lần mỗi giây), chỉ các điểm <b>có màu da</b> trong vùng mặt mới đổi; tóc, kính, tường, áo giữ nguyên. Bật thì bước Chỉnh màu của mỗi video lâu hơn khoảng 1–2 phút.</p>
+      <div class="mau-hang" style="grid-template-columns:150px 1fr"><label>Bật chỉnh da mặt</label><label style="font-weight:400"><input type="checkbox" id="mauMatBat" ${mauT.mat_bat ? 'checked' : ''}> tắt thì không dò mặt, chỉ chỉnh màu cả khung như trước</label></div>
+      <div id="mauMatO" style="${mauT.mat_bat ? '' : 'opacity:.45'}">${MAU_MAT.map(hang).join('')}</div></div></div></div>
+    <div class="card" style="margin-top:16px"><div class="body"><div class="row"><button class="btn primary" data-act="mau_luu">Lưu thông số</button><button class="btn sm" data-act="mau_mac_dinh">Về mặc định</button>
+        <span class="muted">Một nút Lưu cho cả hai khung. Chưa bấm Lưu thì chỉ ảnh xem thử dùng số mới.</span></div></div></div>
+    <div class="card" style="margin-top:16px"><h3>Xem thử <small>cắt quanh khuôn mặt · vài giây</small></h3><div class="body">
+      ${los.length ? `<div class="row" style="margin-bottom:10px"><select id="mauChonLo" style="max-width:260px">${los.map(l => `<option value="${esc(l.ten)}" ${l.ten === mauLo ? 'selected' : ''}>${esc(l.videos[0].tieu_de || l.ten)}</option>`).join('')}</select>
+          <span class="muted">ở giây</span><input type="number" id="mauGiay" value="${$('mauGiay') ? esc($('mauGiay').value) : 10}" min="0" step="1" style="width:76px">
+          <button class="btn go" data-act="mau_xem" ${mauDang ? 'disabled' : ''}>${mauDang ? 'Đang tạo ảnh…' : '👁 Xem thử'}</button></div>
+        ${mauAnh ? `<div style="max-width:920px"><div class="mau-nhan"><span>TRƯỚC (đã cân màu)</span><span>SAU (chỉnh màu${mauT.mat_bat ? ' + da mặt' : ''})</span></div><img class="mau-anh" src="${mauAnh}" ${mauDay ? 'data-act="mau_day" style="cursor:zoom-in" title="Bấm để xem cả khung hình, cỡ lớn"' : ''}><div class="muted" style="margin-top:6px">Ảnh cắt quanh khuôn mặt (máy dò mặt trên đúng khung hình này).${mauDay ? ' <a href="#" data-act="mau_day">🔍 Bấm vào ảnh để xem cả khung hình</a>' : ''}</div></div>` : '<div class="empty">Kéo các thanh ở trên rồi bấm <b>Xem thử</b> để thấy ảnh trước và sau trên chính video của bạn.</div>'}
+        <div id="mauDs"></div>`
+      : '<div class="empty">Chưa có video nào đang làm để xem thử. Thêm một video ở mục Video; khi video qua bước cân màu là xem thử được.</div>'}</div></div>`;
+  mauDsCu = ''; veMauTienDo();                              // tab vừa vẽ lại nên ô danh sách đang rỗng: điền lại ngay (4/12: bấm Xem thử làm mất danh sách)
+}
+document.addEventListener('change', e => { if (e.target.id === 'mauMatBat' && $('mauMatO')) $('mauMatO').style.opacity = e.target.checked ? '' : '.45'; });
+document.addEventListener('pointerdown', e => { if (e.target.matches && e.target.matches('input[type=range]')) dangKeo = true; }, true);
+['pointerup', 'pointercancel', 'blur'].forEach(t => window.addEventListener(t, () => { dangKeo = false; }, true));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('mauLon')) $('mauLon').remove(); });
+document.addEventListener('input', e => {
+  const k = e.target.dataset && e.target.dataset.mau; if (!k) return;
+  const o = $('mauSo_' + k); o.textContent = e.target.value; o.className = parseInt(e.target.value) !== S.mau.mac_dinh[k] ? 'doi' : '';
+});
+let amVe = false, amT = null, amTieng = '', amLo = '', amDang = false, amNhac = '', amSoTron = '';
+const AM_O = [['nhac_db', 'Nhạc nền', -24, 20, 1, '0 dB = mức trước giờ · số âm là nhỏ đi (−6 dB ≈ nhỏ đi một nửa) · số dương là to lên'],
+              ['giong_db', 'Tiếng video gốc', -6, 3, 1, 'độ to của cả video (giọng nói) · 0 dB = chuẩn −14 LUFS của các nền tảng · nhạc nền giữ nguyên khoảng cách với giọng']];
+const amDb = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + ' dB';
+function amDoc(){ const t = {...amT}; AM_O.forEach(o => { if ($('am_' + o[0])) t[o[0]] = parseInt($('am_' + o[0]).value); }); if ($('amHa')) t.ha_nhac = parseInt($('amHa').value); if ($('amNhacBat')) t.nhac_bat = $('amNhacBat').checked; return t; }
+function veAm(){
+  amVe = true;
+  const A = S.am, md = A.mac_dinh; amT = amT || {...A.tham};
+  const los = S.lo.filter(l => !l.da_don && l.videos.some(x => x.muc >= 7));
+  if (!los.some(l => l.ten === amLo)) amLo = (los[0] || {}).ten || '';
+  const hang = o => `<div class="mau-hang"><label for="am_${o[0]}">${o[1]}</label><input type="range" id="am_${o[0]}" min="${o[2]}" max="${o[3]}" step="${o[4]}" value="${amT[o[0]]}" data-am="${o[0]}">
+      <output id="amSo_${o[0]}" class="${amT[o[0]] !== md[o[0]] ? 'doi' : ''}" style="white-space:nowrap">${amDb(amT[o[0]])}</output><small>${o[5]}</small></div>`;
+  $('tab-am').innerHTML = `<div class="mau-luoi">
+    <div class="card"><h3>Âm lượng <small>áp cho mọi video dựng từ lúc bấm Lưu</small></h3><div class="body">
+      <p class="note" style="margin-top:0">Chỉnh ở đây rồi bấm <b>Nghe thử</b> bên phải để nghe ngay trên video của bạn, vừa ý thì bấm <b>Lưu</b>. Số màu cam là số đã khác mặc định.</p>
+      <div class="mau-hang" style="grid-template-columns:150px 1fr"><label>Ghép nhạc nền</label><label style="font-weight:400"><input type="checkbox" id="amNhacBat" ${amT.nhac_bat ? 'checked' : ''}> bỏ tick thì video không có nhạc nền</label></div>
+      ${AM_O.map(hang).join('')}
+      <div class="mau-hang" style="grid-template-columns:150px 1fr"><label for="amHa">Khi đang nói, nhạc</label>
+        <select id="amHa" style="max-width:260px">${[[2, 'nhỏ đi một chút'], [3, 'nhỏ đi vừa (mức trước giờ)'], [6, 'nhỏ đi nhiều']].map(x => `<option value="${x[0]}" ${amT.ha_nhac === x[0] ? 'selected' : ''}>${x[1]}</option>`).join('')}</select></div>
+      <div class="row" style="margin-top:14px"><button class="btn primary" data-act="am_luu">Lưu âm lượng</button><button class="btn sm" data-act="am_mac_dinh">Về mặc định</button>
+        <span class="muted">Chưa bấm Lưu thì chỉ đoạn nghe thử dùng số mới.</span></div></div></div>
+    <div class="card"><h3>Nghe thử <small>25 giây của một video đã dựng</small></h3><div class="body">
+      ${los.length ? `<div class="row" style="margin-bottom:10px"><select id="amChonLo" style="max-width:260px">${los.map(l => `<option value="${esc(l.ten)}" ${l.ten === amLo ? 'selected' : ''}>${esc(l.videos[0].tieu_de || l.ten)}</option>`).join('')}</select>
+          <span class="muted">từ giây</span><input type="number" id="amGiay" value="${$('amGiay') ? esc($('amGiay').value) : 20}" min="0" step="5" style="width:76px">
+          <button class="btn primary" data-act="am_nghe" ${amDang ? 'disabled' : ''} title="Trộn lại 25 giây với các mức đang kéo ở bên trái (chưa cần Lưu)">${amDang ? 'Đang trộn…' : '⚙ Áp dụng'}</button>
+          <button class="btn go" data-act="am_phat" ${amTieng && !amDang ? '' : 'disabled'} title="Phát đoạn vừa trộn">▶ Nghe thử</button></div>
+        ${amTieng ? `<audio id="amAudio" controls src="${amTieng}" style="width:100%"></audio><div class="muted" style="margin-top:6px">Đoạn này trộn ở: ${esc(amSoTron)} · ${amNhac ? 'nhạc nền: ' + esc(amNhac) : 'video không có nhạc nền'}</div>` : '<div class="empty">1. Kéo các thanh bên trái. 2. Bấm <b>⚙ Áp dụng</b> để máy trộn 25 giây với mức mới (vài giây). 3. Bấm <b>▶ Nghe thử</b> để nghe. Vừa ý thì bấm <b>Lưu âm lượng</b>.</div>'}
+        <div class="row" style="margin-top:12px"><button class="btn sm" data-act="am_lam_lai" title="Dựng lại video đang chọn theo mức âm lượng ĐÃ LƯU">↻ Dựng lại video này với âm lượng đã lưu</button>
+          <span class="muted">vài phút · video đã giao thì giao lại để thay bản trên Drive</span></div>`
+      : '<div class="empty">Chưa có video nào đã dựng để nghe thử. Mức đã lưu vẫn được áp cho các video dựng sau này.</div>'}</div></div></div>`;
+}
+document.addEventListener('input', e => {
+  const k = e.target.dataset && e.target.dataset.am; if (!k) return;
+  const o = $('amSo_' + k); o.textContent = amDb(parseInt(e.target.value)); o.className = parseInt(e.target.value) !== S.am.mac_dinh[k] ? 'doi' : '';
+});
+function veHangDoi(){
+  // video đã thành hàng trong bảng theo dõi (lô đã có, đang chuyển chữ / đã sẵn sàng) thì không lặp lại ở đây
+  const coLo = new Set(S.lo.map(l => l.ten));
+  const hd = S.hang_doi.filter(m => !(coLo.has(m.lo) && (m.trang_thai === 'dang_chu' || m.trang_thai === 'san_sang')));
+  const v = S.viec.hang_doi, lk = S.link_da_dan || [];
+  $('linkCu').innerHTML = lk.length ? `<div class="link-cu"><span class="muted">Link đã dán (bấm để lấy lại):</span>${lk.slice(0, 8).map(x =>
+    `<span class="lk" data-act="link_cu" data-link="${esc(x.link)}" title="${esc(x.link)} — dán lúc ${esc(x.luc)}"><b>${esc(x.ten || x.link)}</b><i>${x.so} video · ${esc((x.luc || '').slice(0, 5))}</i><u data-act="link_bo" data-link="${esc(x.link)}" title="Bỏ link này khỏi danh sách">✕</u></span>`).join('')}</div>` : '';
+  $('hangDoi').innerHTML = v && v.ket_qua === 'loi' ? `<div class="body">${logViec('hang_doi')}</div>` : '';
 }
 function veNguon(){
   if (!nguon) return;
   const chua = nguon.ds.filter(x => !x.da_lam);
-  $('nguonKq').innerHTML = `<div class="row" style="margin:12px 0 6px"><b>${esc(nguon.ten)}</b><span class="muted">${nguon.ds.length} video · ${chua.length} chưa làm</span><span class="spacer"></span>
+  $('nguonKq').innerHTML = `<div style="padding:0 16px 14px"><div class="row" style="margin:0 0 6px"><b>${esc(nguon.ten)}</b><span class="muted">${nguon.ds.length} video · ${chua.length} chưa làm</span><span class="spacer"></span>
     <label class="muted">tối đa <input type="number" id="nguonMax" min="1" style="width:64px" placeholder="tất cả"> video</label>
-    <button class="btn sm" data-act="nguon_tick">Tick mọi video chưa làm</button><button class="btn primary" data-act="them_hd">+ Thêm vào hàng đợi</button></div>
+    <button class="btn sm" data-act="nguon_het">☑ Chọn hết</button><button class="btn sm" data-act="nguon_bo">☐ Bỏ hết</button><button class="btn sm" data-act="nguon_tick">Chỉ video chưa làm</button><button class="btn primary" data-act="them_hd">＋ Thêm các video đã tick</button><button class="btn sm" data-act="nguon_dong">Đóng</button></div>
     <div style="max-height:340px;overflow:auto;border:1px solid var(--border);border-radius:8px"><table><tbody>` + nguon.ds.map((x, i) => `<tr><td style="width:30px"><input type="checkbox" class="ng" data-i="${i}" ${x.da_lam ? '' : 'checked'}></td>
-    <td><b>${esc(x.ten)}</b> <span class="muted">${esc(x.thu_muc)}</span></td><td>${phut(x.dai)}</td><td>${x.ngang ? 'ngang' : 'dọc'}</td><td>${(x.kich_thuoc / 1048576).toFixed(0)} MB</td>
-    <td>${x.da_lam ? `<span class="chip">${esc(x.da_lam)}</span>` : '<span class="chip ok">chưa làm</span>'}</td></tr>`).join('') + '</tbody></table></div>';
+    <td><b>${esc(x.ten)}</b> <span class="muted">${esc(x.thu_muc)}</span></td><td>${phut(x.dai)}</td><td>${x.rong ? (x.ngang ? 'ngang' : 'dọc') : ''}</td><td>${x.kich_thuoc ? (x.kich_thuoc / 1048576).toFixed(0) + ' MB' : ''}</td>
+    <td>${x.da_lam ? `<span class="chip">${esc(x.da_lam)}</span>` : '<span class="chip ok">chưa làm</span>'}</td></tr>`).join('') + '</tbody></table></div></div>';
 }
 async function taiKho(){ $('khoBang').innerHTML = '<div class="empty">Đang đọc kho…</div>'; try{ khoDs = (await (await fetch('/api/kho?loai=' + khoLoai)).json()).ds || []; } catch(e){ khoDs = []; } veKho(); }
 function veKho(){
@@ -278,24 +661,56 @@ function veKho(){
   $('khoDem').textContent = khoLoai === 'canh' ? `${ds.length}/${khoDs.length} cảnh` : `${ds.length}/${khoDs.length} file · ${(ds.reduce((a, x) => a + x.mb, 0) / 1024).toFixed(2).replace('.', ',')} GB`;
   if (S) $('khoTom').textContent = `${S.kho_may.canh} cảnh trên Drive (máy chỉ giữ tên, từ khoá, mô tả) · nhạc ${gb(S.kho_may.nhac)} · tiếng hiệu ứng ${gb(S.kho_may.sfx)}`;
   if (khoLoai === 'canh'){ $('khoBang').innerHTML = ds.length ? '<table><thead><tr><th>Số · mã</th><th>Tên — mô tả</th><th>Từ khoá</th><th>Đã dùng</th><th></th></tr></thead><tbody>' + ds.map(x => `<tr>
-    <td><b>${esc(x.ma)}</b> <span class="muted">${esc(x.tk || 'kho cũ')}</span></td><td>${esc(x.mo_ta)}</td><td class="muted">${esc(x.tu_khoa || '')}</td><td>${x.lan} lần${x.ban ? ' <span class="chip run">lô đang làm dùng</span>' : ''}</td>
+    <td><b>${esc(x.ma)}</b> <span class="muted">${esc(x.tk || 'kho cũ')}</span></td><td>${esc(x.mo_ta)}</td><td class="muted">${esc(x.tu_khoa || '')}</td><td>${x.lan} lần${x.ban ? ' <span class="chip run">video đang làm dùng</span>' : ''}</td>
     <td><button class="btn sm" data-act="mo_url" data-url="${esc(x.link)}">Mở trên Drive</button></td></tr>`).join('') + '</tbody></table>' : '<div class="empty">Không có cảnh nào khớp.</div>'; return; }
   $('khoBang').innerHTML = ds.length ? '<table><thead><tr><th>Xem / nghe</th><th>File</th><th>Dung lượng</th><th>Đã dùng</th><th></th></tr></thead><tbody>' + ds.map(x => `<tr>
     <td><audio controls preload="none" src="${x.xem}" style="height:32px;width:230px"></audio></td>
-    <td><b>${esc(x.ma)}</b> <span class="muted">${esc(x.ten)}</span><div>${esc(x.mo_ta)}</div><div class="muted">${esc(x.tu_khoa || '')}</div></td><td>${x.mb} MB</td><td>${x.lan} lần${x.ban ? ' <span class="chip run">lô đang làm dùng</span>' : ''}</td>
+    <td><b>${esc(x.ma)}</b> <span class="muted">${esc(x.ten)}</span><div>${esc(x.mo_ta)}</div><div class="muted">${esc(x.tu_khoa || '')}</div></td><td>${x.mb} MB</td><td>${x.lan} lần${x.ban ? ' <span class="chip run">video đang làm dùng</span>' : ''}</td>
     <td><button class="btn sm danger" data-act="kho_xoa" data-ten="${esc(x.ten)}" ${x.ban ? 'disabled' : ''}>Xoá</button></td></tr>`).join('') + '</tbody></table>' : '<div class="empty">Không có file nào khớp.</div>';
+}
+// Dấu báo ở thanh trên cùng, tab nào cũng thấy: ĐANG CHẠY (xanh, chấm nháy) / LỖI (đỏ) / CHỜ BẠN (vàng) / đang nghỉ (xám). Người dùng 5/12/2026.
+function veMayTT(){
+  const o = $('mayTT'); if (!o) return;
+  const VIEC = ['chuyển giọng thành chữ', 'soạn bản lời', 'chỉnh màu', 'AI biên tập', 'kiểm bản cắt', '', 'dựng video', ''];
+  const LOI = {lamdep: 'chỉnh màu', soan: 'soạn bản lời', tudong: 'kiểm bản cắt', dung: 'dựng video'};
+  const chay = [], loi = [], ban = [];
+  let gio = '';
+  for (const l of S.lo.filter(l => !l.da_don && !l.da_giao_het)){
+    const dp = l.dieu_phoi || {}, dang = [];
+    for (const x of l.videos){
+      x.cot.forEach((c, i) => { if (c === 'dang' && VIEC[i] && !dang.includes(VIEC[i])) dang.push(VIEC[i]); });
+      if (x.loi) loi.push(`${l.ten}: lỗi bước ${LOI[x.loi] || x.loi}`);
+      else if (x.cot[3] === 'loi') loi.push(`${l.ten}: AI biên tập không ra kết quả`);
+    }
+    (dp.loi || []).forEach(t => loi.push(`${l.ten}: ${t}`));
+    if (l.sua_mau && l.sua_mau.chay) dang.push('sửa màu (' + l.sua_mau.buoc + ')');
+    if (dang.length){ chay.push(`${l.ten}: ${dang.join(' + ')}`); if (l.nhat_ky && l.nhat_ky[0] && l.nhat_ky[0].gio > gio) gio = l.nhat_ky[0].gio; }
+    else if (!l.tam_dung && (l.trang_thai.startsWith('Chờ tạo') || l.videos.some(x => x.buoc.includes('chờ bạn tạo cảnh')))) ban.push(l.ten);
+    else if (l.day_chuyen && !l.tam_dung) chay.push(`${l.ten}: ${dp.viec || 'đang chờ việc tiếp theo'}`);
+  }
+  for (const m of S.hang_doi) if (['dang_tai', 'dang_chu'].includes(m.trang_thai)) chay.push(`${m.ten}: ${m.trang_thai === 'dang_tai' ? 'đang tải về' : 'chuyển giọng thành chữ'}`);
+  const the = (lop, dau, chu, ds, phu) => `<span class="mt ${lop}" data-act="may_tt" title="${esc(ds.join('\n'))}"><i></i>${dau}<small>${esc(chu)}${phu || ''}</small></span>`;
+  let h = '';
+  if (loi.length) h += the('loi', `LỖI (${loi.length})`, loi[0] + (loi.length > 1 ? ' …' : ''), loi);
+  if (chay.length) h += the('chay', 'ĐANG CHẠY', chay[0] + (chay.length > 1 ? ` · và ${chay.length - 1} việc khác` : ''), chay, gio ? ` · việc gần nhất ${esc(gio)}` : '');
+  else h += the('nghi', 'ĐANG NGHỈ', 'máy không làm video nào', ['Không có video nào đang chạy. Bấm ▶ Chạy ở mục Video để làm tiếp.']);
+  if (ban.length) h += the('ban', 'CHỜ BẠN', `tạo cảnh: ${ban.length} video`, ban);
+  if (o.dataset.cu !== h){ o.dataset.cu = h; o.innerHTML = h; }
 }
 function ve(){
   if (!S) return;
+  veMayTT();
   const thieu = S.canh_can_tao.filter(c => !c.co).length;
-  $('cTheoDoi').textContent = S.lo.filter(l => !l.da_don).reduce((a, l) => a + l.videos.filter(v => v.muc < 8).length, 0) || '';   // video chưa giao của các lô chưa dọn
+  $('cTheoDoi').textContent = (S.lo.filter(l => !l.da_don).reduce((a, l) => a + l.videos.filter(v => v.muc < 8).length, 0)   // video chưa giao của các lô chưa dọn
+    + S.hang_doi.filter(m => ['cho', 'dang_tai', 'da_tai'].includes(m.trang_thai)).length) || '';                                 // + video đang lấy về
   $('cCanh').textContent = thieu || '';
-  $('cThem').textContent = S.hang_doi.filter(m => m.trang_thai !== 'san_sang').length || '';
-  $('sGg').textContent = S.google.ok ? 'Google: ' + S.google.email : 'Google: chưa đọc được';
+  $('cAI').textContent = S.ai.ds.filter(a => a.co && a.bat && a.kq && a.kq.ok).length + '/' + S.ai.ds.length;
+  $('sGg').textContent = S.google.ok ? (S.google.dich_vu ? 'Google: tài khoản máy (chưa giao Drive được)' : 'Google: ' + S.google.email) : 'Google: chưa đăng nhập';
   if (tab !== 'theo-doi') $('phu').textContent = '';
-  ({'theo-doi': veTheoDoi, 'canh': veCanh, 'cai-dat': veCaiDat, 'them': veThem, 'kho': () => {}})[tab]();
+  ({'theo-doi': () => { veHangDoi(); veTheoDoi(); }, 'canh': veCanh, 'ai': veAI, 'cai-dat': veCaiDat, 'kho': () => {}, 'mau': () => { if (!mauVe) veMau(); veMauTienDo(); }, 'am': () => { if (!amVe) veAm(); }})[tab]();
 }
-async function tick(){ try{ S = await (await fetch('/api/state')).json(); $('sDot').className = 'dot on'; $('sTxt').textContent = 'đang chạy'; ve(); } catch(e){ $('sDot').className = 'dot'; $('sTxt').textContent = 'mất kết nối'; } }
+async function tick(){ if (dangKeo) return;                // đang kéo thanh trượt: đừng tải + vẽ lại kẻo thanh bị khựng
+  try{ const moi = await (await fetch('/api/state')).json(); if (dangKeo) return; S = moi; $('sDot').className = 'dot on'; $('sTxt').textContent = 'đang chạy'; ve(); veDock(); } catch(e){ $('sDot').className = 'dot'; $('sTxt').textContent = 'mất kết nối'; } }
 document.addEventListener('click', async e => {
   const nav = e.target.closest('#nav button'); if (nav) return moTab(nav.dataset.tab);
   const kb = e.target.closest('#khoLoai button'); if (kb){ khoLoai = kb.dataset.kho; document.querySelectorAll('#khoLoai button').forEach(b => b.classList.toggle('on', b === kb)); return taiKho(); }
@@ -305,23 +720,138 @@ document.addEventListener('click', async e => {
   if (a === 'chon_lo'){ loChon = d.lo; ve(); }
   else if (a === 'chon_nhom'){ nhomChon = d.nhom; ve(); }
   else if (a === 'don_nhom'){
-    const g = dsNhom().find(x => x.khoa === d.nhom); if (!g) return;
-    const xoa = g.los.filter(l => l.da_giao_het), giu = g.los.filter(l => !l.da_giao_het), ke = ds => ds.map(l => `${l.ten} (${l.so_video} video)`).join(', ');
-    if (confirm(`Xoá video đã tải lên Drive của “${g.ten}”?\n\nSẽ dọn: ${ke(xoa)}. Video gốc, file trung gian và video đã edit vào Thùng rác (lấy lại được cho tới khi bạn đổ Thùng rác). Các video này rời mục Theo dõi, vẫn xem lại được ở “Đã edit xong”.`
-      + (giu.length ? `\n\nGiữ lại, tiếp tục theo dõi: ${ke(giu)} — chưa giao xong.` : '') + '\n\nMáy không kiểm tra lại trên Drive.')) api('/api/don_nhom', {los: xoa.map(l => l.ten)});
+    const xoa = (d.los || '').split('|').filter(Boolean); if (!xoa.length) return;
+    if (confirm(`Dọn ${xoa.length} video đã giao lên Drive khỏi máy?\n\n${xoa.join(', ')}\n\nCẢ thư mục của mỗi video (video gốc, file làm việc, bản đã dựng) vào Thùng rác — lấy lại được cho tới khi bạn đổ Thùng rác. Bản trên Drive không bị đụng tới.`)) api('/api/don_nhom', {los: xoa});
   }
+  else if (a === 'dung_nhom'){
+    const ds = d.los.split('|');
+    if (confirm(`Dừng ${ds.length > 1 ? 'cả ' + ds.length + ' video (đang làm và đang xếp hàng)' : 'video ' + ds[0]}?\n\nViệc đang làm dở (AI biên tập, chỉnh màu, dựng) bị ngắt; bấm ▶ Chạy sẽ làm tiếp từ chỗ dở.`)) for (const t of ds) await api('/api/dung_lo', {lo: t, khong_hoi: true});
+  }
+  else if (a === 'bo_xep') api('/api/dung_lo', {lo: d.lo, khong_hoi: true});
+  else if (a === 'ngung_lo') api('/api/tam_ngung_lo', {lo: d.lo});
+  else if (a === 'tiep_lo') api('/api/tam_ngung_lo', {lo: d.lo, tiep: true});
+  else if (a === 'ngung_nhom'){ for (const t of d.los.split('|')) await api('/api/tam_ngung_lo', {lo: t}); }
+  else if (a === 'tiep_nhom'){ for (const t of d.los.split('|')) await api('/api/tam_ngung_lo', {lo: t, tiep: true}); }
+  else if (a === 'hd_tam') api('/api/hang_doi_dung', {});
+  else if (a === 'hd_tiep') api('/api/hang_doi_tiep', {});
+  else if (a === 'hd_dung'){ if (confirm(`Dừng lấy video và BỎ ${d.n} video chưa lấy xong khỏi danh sách?\n\nVideo đã có chữ (sẵn sàng biên tập) và video đang làm không bị đụng tới. Muốn làm lại các video bị bỏ thì dán link và thêm lại.\n\nChỉ muốn nghỉ một lúc thì bấm Huỷ rồi dùng nút ⏸ Tạm dừng lấy video.`)) api('/api/hang_doi_dung', {bo: true}); }
   else if (a === 'mo_dong'){ mo[d.k] = !mo[d.k]; ve(); }
   else if (a === 'mo_url') api('/api/mo', {url: d.url});
+  else if (a === 'mo_tep') api('/api/mo', {p: d.p});
+  else if (a === 'chay_lo') api('/api/chay_lo', {lo: d.lo});
+  else if (a === 'dock_mo'){ if (e.target.closest('.dk-loc')) return; const dk = $('dock'); dk.classList.toggle('dong'); $('dockMuiTen').textContent = dk.classList.contains('dong') ? '▲ mở' : '▼ thu gọn';
+    localStorage.dockMo = dk.classList.contains('dong') ? '' : '1'; if (!dk.classList.contains('dong')) { const b = $('dockBody'); b.scrollTop = b.scrollHeight; } }
+  else if (a === 'dock_mo_han'){ e.preventDefault(); const dk = $('dock'); dk.classList.remove('dong'); $('dockMuiTen').textContent = '▼ thu gọn'; localStorage.dockMo = '1'; const b = $('dockBody'); b.scrollTop = b.scrollHeight; }
+  else if (a === 'dock_loc'){ dockLoc = d.n; dockCu = ''; veDock(); const b = $('dockBody'); b.scrollTop = b.scrollHeight; }
+  else if (a === 'dock_cuoi'){ const b = $('dockBody'); b.scrollTop = b.scrollHeight; $('dockMoi').style.display = 'none'; }
+  else if (a === 'canh_dung_san'){ if (confirm(`Dùng cảnh có sẵn ${d.so} thay cho cảnh mới ${d.tk}?\n\nKhe đang chờ cảnh ${d.tk} sẽ dùng cảnh ${d.so}; bạn không cần tạo cảnh ${d.tk} nữa (máy ghi chú lên Kho Thần Kinh).`)) api('/api/canh_dung_san', {tk: d.tk, so: d.so, can: JSON.parse(d.can)}); }
+  else if (a === 'mo_khoa_nhom'){ if (!d.tam || confirm('Dựng luôn bằng cảnh tạm?\n\nKhe nào chưa có cảnh mới sẽ dùng cảnh tạm; khe không có cảnh tạm sẽ bỏ. Sau này có cảnh thật vẫn dựng lại được.')) api('/api/mo_khoa_nhom', {los: d.los.split('|'), tam: !!d.tam}); }
+  else if (a === 'am_luu'){ amT = amDoc(); const j = await api('/api/am_luu', {tham: amT}); if (j.ok){ S.am.tham = {...amT}; } }
+  else if (a === 'am_mac_dinh'){ amT = {...S.am.mac_dinh}; veAm(); toast('Đã đưa các thanh về mặc định. Bấm Lưu âm lượng để áp dụng.'); }
+  else if (a === 'am_nghe'){
+    amT = amDoc(); amLo = $('amChonLo').value; const giay = $('amGiay').value; amDang = true; veAm(); $('amGiay').value = giay;
+    const j = await api('/api/am_nghe', {lo: amLo, clip: 1, giay, tham: amT}); amDang = false; if (j.ok){ amTieng = j.tieng; amNhac = j.nhac; amSoTron = (amT.nhac_bat ? 'nhạc ' + amDb(amT.nhac_db) : 'tắt nhạc') + ', tiếng gốc ' + amDb(amT.giong_db); toast('Đã trộn xong — bấm ▶ Nghe thử.'); } veAm(); $('amGiay').value = giay;
+  }
+  else if (a === 'am_phat'){ const au = $('amAudio'); if (au){ au.currentTime = 0; au.play(); } }
+  else if (a === 'am_lam_lai'){ amLo = $('amChonLo').value; if (confirm(`Dựng lại video ${amLo} với âm lượng ĐÃ LƯU?\n\nMáy dựng lại video (vài phút). Nếu video đã giao lên Drive thì dựng xong bạn bấm Giao lại để thay bản cũ.`)) api('/api/am_lam_lai', {lo: amLo}); }
+  else if (a === 'mau_luu'){ mauT = mauDoc(); const j = await api('/api/mau_luu', {tham: mauT}); if (j.ok){ S.mau.tham = {...mauT}; veMau(); } }
+  else if (a === 'mau_mac_dinh'){ mauT = {...S.mau.mac_dinh}; veMau(); toast('Đã đưa các thanh về mặc định. Bấm Lưu thông số để áp dụng.'); }
+  else if (a === 'mau_xem'){
+    mauT = mauDoc(); mauLo = $('mauChonLo').value; const giay = $('mauGiay').value; mauDang = true; veMau(); $('mauGiay').value = giay;
+    const j = await api('/api/mau_xem', {lo: mauLo, clip: 1, giay, tham: mauT}); mauDang = false; if (j.ok){ mauAnh = j.anh; mauDay = j.day || ''; } veMau(); $('mauGiay').value = giay;
+  }
+  else if (a === 'mau_day'){ e.preventDefault(); if (mauDay){ const o = document.createElement('div'); o.id = 'mauLon'; o.title = 'Bấm để đóng';
+      o.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:zoom-out;padding:14px';
+      o.innerHTML = `<div style="color:#fff;font-weight:700;margin-bottom:8px">TRƯỚC (đã cân màu) &nbsp;|&nbsp; SAU (chỉnh màu) &nbsp;·&nbsp; bấm bất kỳ đâu hoặc phím Esc để đóng</div><img src="${mauDay}" style="max-width:100%;max-height:calc(100% - 34px);object-fit:contain;border-radius:8px">`;
+      o.onclick = () => o.remove(); document.body.appendChild(o); } }
+  else if (a === 'mau_lam_lai'){ const t = el.dataset.ten; if (confirm(`Làm lại màu cho video ${t}?\n\nVideo này chưa dựng xong: máy làm lại bước “Chỉnh màu” theo thông số ĐÃ LƯU rồi dựng tiếp như thường.`)){ await api('/api/mau_lam_lai', {lo: t}); await tick(); } }
+  else if (a === 'mau_chon_het'){ const d = S.lo.filter(l => !l.da_don && l.videos.length && l.sua_mau_duoc && !l.sua_mau_cho && !(l.sua_mau && l.sua_mau.chay)).map(l => l.ten);
+    if (d.length && mauChon.size === d.length) mauChon.clear(); else mauChon = new Set(d); veMauTienDo(); }
+  else if (a === 'mau_nhieu'){ const d = S.lo.filter(l => mauChon.has(l.ten)).map(l => l.ten);   // theo thứ tự trong danh sách, từ trên xuống
+    if (d.length && confirm(`Sửa màu ${d.length} video đã chọn?\n\nMáy dùng thông số ĐÃ LƯU (vừa kéo thanh mà chưa bấm Lưu thì bấm Lưu trước).\nLàm lần lượt từng video, tổng khoảng ${Math.round(d.length * 4.7)} phút. Đóng ứng dụng thì video đang sửa vẫn làm nốt, các video chờ sẽ làm tiếp khi mở lại.`)){ await api('/api/mau_nhieu', {ds: d}); mauChon.clear(); await tick(); } }
+  else if (a === 'mau_bo_hang'){ await api('/api/mau_bo_hang', {}); await tick(); }
+  else if (a === 'link_cu'){ $('nguonLink').value = d.link; document.querySelector('[data-act="doc_nguon"]').click(); }
+  else if (a === 'link_bo') api('/api/link_bo', {link: d.link});
+  else if (a === 'chay_nhom'){ for (const t of d.los.split('|')) await api('/api/chay_lo', {lo: t}); }
+  else if (a === 'giao_nhom'){
+    // tên thư mục trên Drive + ghi chú sheet = TÊN THƯ MỤC của link video gốc (vd "[12vid]18/11/2026"); video không có link gốc thì hỏi tên
+    const los = d.los.split('|'), goc = t => { const l = S.lo.find(x => x.ten === t); return (l && l.nguon && l.nguon.goc) || ''; };
+    const co = los.filter(goc), khong = los.filter(t => !goc(t)), ten = [...new Set(co.map(goc))];
+    let tm = '', gc = '';
+    if (khong.length){
+      const hom = new Date().toLocaleDateString('vi-VN', {day:'2-digit', month:'2-digit', year:'numeric'});
+      tm = prompt(`${khong.length} video không có thư mục Drive gốc (thêm từ máy): ${khong.join(', ')}\n\nTên thư mục con trên Drive cho các video này (trong “EDIT VIDEO THS ANH ĐỨC AI 2026”):`, ten[0] || hom); if (!tm) return;
+      gc = prompt('Ghi chú cho sheet danh sách video:', tm); if (!gc) return;
+    }
+    if (co.length && !confirm(`Giao ${co.length} video lên Drive, thư mục đặt theo tên thư mục video gốc:\n\n${ten.map(n => '• ' + n + ' — ' + co.filter(t => goc(t) === n).length + ' video').join('\n')}`)) return;
+    for (const t of los) await api('/api/giao', goc(t) ? {lo: t, thu_muc: goc(t), ghi_chu: goc(t)} : {lo: t, thu_muc: tm, ghi_chu: gc});
+  }
+  else if (a === 'dung_lo'){ if (confirm(`Dừng video ${d.lo}?\n\nViệc đang làm dở (AI biên tập, dựng video) sẽ bị ngắt; bấm Chạy thì làm lại bước đó.`)) api('/api/dung_lo', {lo: d.lo}); }
+  else if (a === 'thu_lai') api('/api/thu_lai', {lo: d.lo});
+  else if (a === 'may_tt') moTab('theo-doi');
+  else if (a === 'dung_lai') api('/api/dung_lai', {lo: d.lo});
+  else if (a === 'mo_khoa'){ if (!d.tam || confirm('Dựng luôn bằng cảnh tạm?\n\nKhe nào chưa có cảnh mới sẽ dùng cảnh tạm; khe không có cảnh tạm sẽ bỏ.')) api('/api/mo_khoa', {lo: d.lo, tam: !!d.tam}); }
+  else if (a === 'giao'){
+    const hom = new Date().toLocaleDateString('vi-VN', {day:'2-digit', month:'2-digit', year:'numeric'}), lg = S.lo.find(x => x.ten === d.lo), gocTen = (lg && lg.nguon && lg.nguon.goc) || '';
+    const tm = prompt('Tên thư mục con trên Drive (trong “EDIT VIDEO THS ANH ĐỨC AI 2026”)' + (gocTen ? ' — đã điền sẵn theo tên thư mục video gốc:' : ':'), gocTen || hom); if (!tm) return;
+    const gc = prompt('Ghi chú cho sheet danh sách video (ví dụ tên thư mục gốc):', tm); if (!gc) return;
+    api('/api/giao', {lo: d.lo, thu_muc: tm, ghi_chu: gc});
+  }
+  else if (a === 'chon_tep'){
+    // chọn file trong hộp thoại = đã chọn xong → thêm thẳng vào hàng đợi, không bắt tick lần nữa; file đã làm rồi thì hiện ra để bạn quyết
+    el.disabled = true; const j = await api('/api/chon_tep'); el.disabled = false; if (!j.ok) return;
+    const moi = j.ds.filter(x => !x.da_lam), cu = j.ds.filter(x => x.da_lam);
+    if (moi.length) await api('/api/them_hang_doi', {ds: moi, nguon: ''});
+    if (cu.length){ nguon = {ten: 'Các file này đã làm hoặc đang làm — tick nếu muốn làm lại', ds: cu}; $('nguonLink').value = ''; veNguon(); document.querySelectorAll('.ng').forEach(c => c.checked = false); }
+    else { nguon = null; $('nguonKq').innerHTML = ''; }
+  }
+  else if (a === 'ai_kiem_tra') api('/api/ai_kiem_tra', {ten: d.ten});
+  else if (a === 'ai_dang_nhap'){
+    const x = S.ai.ds.find(y => y.ten === d.ten), ten = x.nhan + (x.agy ? ' (Antigravity)' : '');
+    if (d.doi && !confirm(`Đổi tài khoản ${ten}?\n\nMáy sẽ đăng xuất tài khoản đang dùng, rồi trình duyệt mở trang đăng nhập để bạn chọn tài khoản khác.`
+        + (x.agy ? '\n\nLưu ý: YouTube Comment Studio dùng chung đăng nhập này nên cũng sẽ chuyển sang tài khoản mới.' : '')
+        + (d.ten === 'codex' ? '\n\nLưu ý: tiện ích ChatGPT/Codex trong VS Code dùng chung đăng nhập này.' : '')
+        + (d.ten === 'claude' ? '\n\nLưu ý: Claude Code trong VS Code dùng chung đăng nhập này.' : ''))) return;
+    api('/api/ai_dang_nhap', {ten: d.ten, doi: !!d.doi});
+  }
+  else if (a === 'ai_dang_nhap_huy') api('/api/ai_dang_nhap_huy', {ten: d.ten});
+  else if (a === 'ai_dang_nhap_ma'){ const o = $('dnMa-' + d.ten), ma = o.value.trim(); if (!ma){ o.focus(); return; } dangGo = false; api('/api/ai_dang_nhap_ma', {ten: d.ten, ma}); }
+  else if (a === 'mo_dn') api('/api/mo_dn', {ten: d.ten, url: d.url});
+  else if (a === 'ai_mac_dinh'){ dangGo = false; api('/api/ai_luu', {thu_tu: [d.ten, ...S.ai.thu_tu.filter(t => t !== d.ten)], vai: {bien_tap: [], xem_lai: []}}); }
+  else if (a === 'ai_len'){ const t = S.ai.thu_tu.slice(), i = t.indexOf(d.ten); if (i > 0){ [t[i - 1], t[i]] = [t[i], t[i - 1]]; api('/api/ai_luu', {thu_tu: t}); } }
+  else if (a === 'ai_luu'){
+    const ai = {}; S.ai.ds.forEach(x => { ai[x.ten] = {bat: document.querySelector(`[data-ai-bat="${x.ten}"]`).checked, model: document.querySelector(`[data-ai-model="${x.ten}"]`).value}; });
+    if ($('gemKey') && $('gemKey').value.trim()) ai.gemini.api_key = $('gemKey').value.trim();
+    const vai = {}; document.querySelectorAll('[data-vai]').forEach(s => vai[s.dataset.vai] = s.value ? [s.value] : []);
+    dangGo = false; api('/api/ai_luu', {ai, vai, phut_toi_da: parseInt($('aiPhut').value) || 45});
+  }
+  else if (a === 'may_luu'){ dangGo = false; api('/api/may_luu', {tu_chay: $('mTuChay').checked, tu_mo_khoa_canh: $('mTuMo').checked, tung_video: $('mTungVideo').checked, nguoi_edit: $('mNguoi').value, soat_bat: $('mSoat').checked, soat_tu: $('mSoatTu').value}); }
+  else if (a === 'dong_bo_nhac') api('/api/dong_bo_nhac');
+  else if (a === 'google_dang_nhap') api('/api/google_dang_nhap');
+  else if (a === 'google_client') api('/api/google_client');
+  else if (a === 'google_dang_xuat'){ if (confirm('Đăng xuất Google trên máy này?')) api('/api/google_dang_xuat'); }
   else if (a === 'lam_moi') api('/api/lam_moi');
   else if (a === 'dong_bo_kho') api('/api/dong_bo_kho');
   else if (a === 'xem'){ $('xemVideo').src = d.src; $('modal').classList.add('on'); }
   else if (a === 'kho_xoa'){ if (confirm(`Đưa “${d.ten}” vào Thùng rác?\n\nFile này CHỈ CÓ TRÊN MÁY, không tải lại được từ Drive.`)){ const j = await api('/api/kho_xoa', {loai: khoLoai, ten: d.ten}); if (j.ok) taiKho(); } }
-  else if (a === 'doc_nguon'){ el.disabled = true; $('nguonKq').innerHTML = '<p class="muted">Đang đọc…</p>'; const j = await api('/api/doc_nguon', {link: $('nguonLink').value}); el.disabled = false; nguon = j.ok ? j : null; $('nguonKq').innerHTML = ''; veNguon(); }
+  else if (a === 'doc_nguon'){ if (!$('nguonLink').value.trim()) return toast('Dán link thư mục Google Drive vào ô bên cạnh trước.', true);
+    el.disabled = true; $('nguonKq').innerHTML = '<p class="muted" style="padding:0 16px 12px">Đang đọc danh sách từ Drive…</p>'; const j = await api('/api/doc_nguon', {link: $('nguonLink').value}); el.disabled = false; nguon = j.ok ? j : null; $('nguonKq').innerHTML = ''; veNguon(); }
+  else if (a === 'nguon_dong'){ nguon = null; $('nguonKq').innerHTML = ''; }
+  else if (a === 'mo_tab') moTab(d.tab);
+  else if (a === 'nguon_het' || a === 'nguon_bo') document.querySelectorAll('.ng').forEach(c => { c.checked = a === 'nguon_het'; });
   else if (a === 'nguon_tick'){ let con = parseInt($('nguonMax').value) || 1e9; document.querySelectorAll('.ng').forEach(c => { const ok = !nguon.ds[c.dataset.i].da_lam && con > 0; c.checked = ok; if (ok) con--; }); }
-  else if (a === 'them_hd'){ let con = parseInt($('nguonMax').value) || 1e9; const ds = [...document.querySelectorAll('.ng')].filter(c => c.checked).map(c => nguon.ds[c.dataset.i]).slice(0, con); if (!ds.length) return toast('Chưa tick video nào.', true); const j = await api('/api/them_hang_doi', {ds, nguon: $('nguonLink').value}); if (j.ok){ nguon = null; $('nguonKq').innerHTML = ''; } }
+  else if (a === 'them_hd'){ let con = parseInt($('nguonMax').value) || 1e9; const ds = [...document.querySelectorAll('.ng')].filter(c => c.checked).map(c => nguon.ds[c.dataset.i]).slice(0, con); if (!ds.length) return toast('Chưa tick video nào.', true); const j = await api('/api/them_hang_doi', {ds, nguon: $('nguonLink').value}); if (j.ok){ nguon = null; $('nguonKq').innerHTML = ''; $('nguonLink').value = ''; } }
   else if (a === 'hd_bo') api('/api/hang_doi_bo', {id: d.id});
 });
 $('khoTim').addEventListener('input', veKho);
+$('nguonLink').addEventListener('keydown', e => { if (e.key === 'Enter') document.querySelector('[data-act=doc_nguon]').click(); });
+for (const t of ['tab-cai-dat', 'tab-ai']){
+  $(t).addEventListener('focusin', e => { if (e.target.matches('input[type=text],input[type=password],input[type=number],select')) dangGo = true; });
+  $(t).addEventListener('focusout', () => setTimeout(() => { if (!$(t).contains(document.activeElement) || !document.activeElement.matches('input,select')) dangGo = false; }, 200));
+}
+document.addEventListener('contextmenu', e => { if (!e.target.closest('input,textarea,.log,.chon-duoc')) e.preventDefault(); });
+if (localStorage.dockMo){ $('dock').classList.remove('dong'); $('dockMuiTen').textContent = '▼ thu gọn'; }
+$('dockBody').addEventListener('scroll', () => { const b = $('dockBody'); if (b.scrollHeight - b.scrollTop - b.clientHeight < 30) $('dockMoi').style.display = 'none'; });
 tick(); setInterval(tick, 2500);
 </script>
 </body>

@@ -9,8 +9,8 @@ Dùng: DSV_BATCH=<lô> PYGF giao_drive.py N --thu-muc "20/11/2026" --ghi-chu "[1
   --thu-muc = tên thư mục con trên Drive (ngày của thư mục video gốc; chưa có thì tạo)
   --ghi-chu = phần đầu cột Ghi chú; script tự nối " - ngắn" (bản dựng < 3 phút) hoặc " - dài"
 """
-import fcntl, json, os, re, subprocess, sys, time
-from pathlib import Path
+import json, os, re, subprocess, sys, time
+import may
 import cfg, gf, hang_doi
 
 CHA = "1Vs600Tjjx1dvyVwABxiOsZvTnc_ZFX5D"                  # thư mục "EDIT VIDEO THS ANH ĐỨC AI 2026"
@@ -59,28 +59,27 @@ print("clip%s: “%s” (%.1f s) → Drive “%s”, Sheet %s, ghi chú “%s”
 if XEM:
     print("(--xem: chưa làm gì)"); sys.exit(0)
 
-import drive_len                                            # noqa: E402 — gf đã thêm thư mục Ghép video Flow vào sys.path
 d = gf.drive()
 fid = cu.get("thu_muc")                                     # giao lại: vào đúng thư mục lần trước để đè lên file cũ (giữ link)
 if not fid:
-    q = "'%s' in parents and trashed=false and mimeType='%s' and name=%s" % (CHA, gf.THU_MUC, drive_len._lit(thu_muc))
+    q = "'%s' in parents and trashed=false and mimeType='%s' and name=%s" % (CHA, gf.THU_MUC, gf.lit(thu_muc))
     co = d.files().list(q=q, fields="files(id)", pageSize=5, supportsAllDrives=True, includeItemsFromAllDrives=True).execute().get("files", [])
     fid = co[0]["id"] if co else d.files().create(body={"name": thu_muc, "mimeType": gf.THU_MUC, "parents": [CHA]}, fields="id",
                                                   supportsAllDrives=True).execute()["id"]   # tự tạo: tên có dấu "/" (tao_thu_muc của Ghép Flow sẽ đổi "/" thành cách)
 if tep != dich:
     os.replace(tep, dich)
-kq = drive_len.tai_len(Path(dich), fid, ten, log=lambda s: None, chia_se=False)   # quyền xem kế thừa thư mục cha, không tự mở chia sẻ
+kq = gf.tai_len(dich, fid, ten)   # quyền xem kế thừa thư mục cha, không tự mở chia sẻ
 link = "https://drive.google.com/file/d/%s/view" % kq["id"]
 ghi_o = lambda vung, gia_tri, kieu: gf.sheets().spreadsheets().values().update(spreadsheetId=SHEET, range="'%s'!%s" % (TAB, vung),
                                                                               valueInputOption=kieu, body={"values": [gia_tri]}).execute()
 with open(os.path.dirname(os.path.dirname(W)) + "/.giao_drive.lock", "w") as khoa:   # hai lần giao sát nhau không được lấy trùng một dòng
-    fcntl.flock(khoa, fcntl.LOCK_EX)
+    may.khoa(khoa)
     o = doc_sheet(); dong = dong_cua(o, kq["id"])           # đọc lại NGAY trước khi ghi (tải lên mất vài phút, Sheet có thể đã đổi)
     if dong:                                                # giao lại: chỉ sửa tiêu đề + link, giữ ngày up / ghi chú / link gốc người dùng đã sửa
         ghi_o("B%d:E%d" % (dong, dong), [tieu_de, None, None, link], "RAW")
     else:                                                   # None = không đụng ô đó (D phân loại, F trạng thái)
         dong = len(o) + 1
-        ghi_o("B%d:I%d" % (dong, dong), [tieu_de, link_goc, None, link, None, "Hải Claude", None, ghi_chu_day_du], "RAW")   # RAW: chữ không bị hiểu thành công thức
+        ghi_o("B%d:I%d" % (dong, dong), [tieu_de, link_goc, None, link, None, may.cai_dat().get("nguoi_edit", "Hải Claude"), None, ghi_chu_day_du], "RAW")   # RAW: chữ không bị hiểu thành công thức
         ghi_o("H%d" % dong, [time.strftime("%d/%m/%Y")], "USER_ENTERED")                                                      # ngày: để Sheet nhận là ngày thật
 hang = doc(W + "/kiemtra/sheet_hang.json", {}); hang[n] = dong; ghi(W + "/kiemtra/sheet_hang.json", hang)
 G[n] = {"ten": ten, "tieu_de": tieu_de, "mvi": mvi, "dai": round(dai, 1), "drive_id": kq["id"], "link": link, "thu_muc": fid}

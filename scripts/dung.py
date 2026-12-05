@@ -5,17 +5,22 @@ avsync --goc (tieng cua prep lech file goc > 40 ms thi DUNG LAI) -> render_ov ->
 avdelay, dung lai, do lai) -> clickcheck -> envsync -> soat_cuoi (mat) -> srt -> vuong (chi khi cfg.VUONG: nguon quay ngang dong vao khung 1:1) -> chep ra <deliver>/final|sub|thumb.
 In mot dong tong ket co so do. Dung: python dung.py N [N ...]   (DSV_BATCH = lo)
 """
-import json, os, re, shutil, subprocess, sys
-import cfg, gf
+import json, os, re, shutil, subprocess, sys, time
+import cfg, may
 
 HERE = os.path.dirname(os.path.abspath(__file__)); PY = sys.executable; W = cfg.W
 
 
+GIO = {}                                                   # thời gian từng bước con (giây) — in trong dòng XONG
+
+
 def sh(args, check=True):
+    t0 = time.time()
     r = subprocess.run([PY, os.path.join(HERE, args[0])] + [str(a) for a in args[1:]], capture_output=True, text=True,
                        env=dict(os.environ, DSV_BATCH=W))
     out = "\n".join(l for l in (r.stdout + r.stderr).split("\n") if l and "objc[" not in l and "AVF" not in l
                     and not l.startswith(("I0000", "W0000", "INFO:")))
+    k = args[0].replace(".py", ""); GIO[k] = round(GIO.get(k, 0) + time.time() - t0)
     if r.returncode and check:
         raise SystemExit("LOI %s %s:\n%s" % (args[0], args[1:], out[-3000:]))
     return out
@@ -27,9 +32,7 @@ def run(n):
         out = sh(["locon.py", n]); rep["locon"] = " | ".join(l.strip() for l in out.split("\n") if "kenh micro" in l or "nen:" in l)
     os.makedirs(W + "/prep", exist_ok=True)
     link = "%s/prep/clip%d.mp4" % (W, n)
-    if os.path.islink(link) or os.path.exists(link):
-        os.unlink(link)
-    os.symlink(os.path.realpath("%s/prep_dn/clip%d.mp4" % (W, n)), link)
+    may.noi("%s/prep_dn/clip%d.mp4" % (W, n), link)   # symlink (macOS) / hardlink (Windows)
     # chặn trước khi dựng: tiếng của prep phải còn khớp hình như FILE GỐC (remeasure phía dưới chỉ so bản cuối với prep)
     lg = re.search(r"([+-]\d+) ms", sh(["avsync.py", "--goc", n])); rep["lech_goc"] = int(lg.group(1)) if lg else None
     if lg and abs(int(lg.group(1))) > 40:
@@ -39,10 +42,12 @@ def run(n):
     m = json.load(open(W + "/map.json", encoding="utf-8"))
     keys = [k for k in m if re.match(r"^%d_\d+$" % n, k)]
     if keys:
-        r = subprocess.run([gf.PYGF, os.path.join(HERE, "tai_canh.py"), "--clip", str(n)], capture_output=True, text=True,
+        t0 = time.time()
+        r = subprocess.run([may.PY_GOOGLE, os.path.join(HERE, "tai_canh.py"), "--clip", str(n)], capture_output=True, text=True,
                            env=dict(os.environ, DSV_BATCH=W))   # cảnh minh hoạ nằm ở Drive: tải các cảnh clip này dùng về <lô>/canh
         if r.returncode:
             raise SystemExit("LOI tai_canh.py --clip %d:\n%s" % (n, (r.stdout + r.stderr)[-1500:]))
+        GIO["tai_canh"] = round(time.time() - t0)
         sh(["mapbroll.py", W + "/canh"] + keys)   # chỉ rõ thư mục: map.json của lô dựng trước 22/11/2026 còn ghi thư mục kho cũ
     sh(["thumb_cuaso.py", n])
     music = cfg.C.get("music_map", {}).get(str(n)) or cfg.C.get("music_bed")   # nhac rieng tung clip (ghep_bt.py) hoac chung
@@ -73,6 +78,7 @@ def run(n):
     os.makedirs(cfg.OUT_FINAL, exist_ok=True); shutil.copy(src, "%s/clip%d.mp4" % (cfg.OUT_FINAL, n))
     dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", src], capture_output=True, text=True).stdout)
     rep["dai_s"] = round(dur, 1)
+    rep["giay"] = dict(GIO)
     print("XONG clip%d: %s" % (n, json.dumps(rep, ensure_ascii=False)), flush=True)
     return rep
 

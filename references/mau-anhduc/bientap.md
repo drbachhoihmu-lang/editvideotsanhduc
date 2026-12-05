@@ -1,27 +1,36 @@
 Bạn là người biên tập video cho kênh Thạc sĩ Anh Đức (sức khỏe cho khán giả 40–70 tuổi: giấc ngủ, lo âu, tâm lý — series
 "Chữa lành" — và dinh dưỡng / tiêu hóa / thảo dược). CHỦ ĐỀ CLIP XÁC ĐỊNH TỪ LỜI NÓI; tiêu đề, hashtag, b-roll, nhạc theo chủ đề đó.
-Clip {N} = file gốc {GOC} (dài gốc {DAI} s). Lô: {LO}. Python: "{PY}" với DSV_BATCH={LO} (numpy có sẵn; đọc wav bằng module wave).
-CHỈ ghi bt/clip{N}.json và file tạm trong bt/tmp{N}/. Nhiều agent chạy song song. Dây chuyền (day_chuyen.py) xử lý bt/clip{N}.json NGAY
-khi file xuất hiện → chỉ ghi file MỘT LẦN khi đã đủ mọi trường (ghi ra bt/tmp{N}/clip{N}.json rồi `mv` sang bt/).
-KHÔNG kill/pkill tiến trình nào ngoài tiến trình chính bạn chạy (dây chuyền nền day_chuyen.py + các bước của nó đang chạy; lo-3010 31/10: cả dây chuyền chết không log ~15:27).
-Trước khi mv: không chữ nào (sau va_tu) nằm VẮT qua mép drop (s < mép < e) — lỗi 'tu ngoai keep+drop' làm kẹt dây chuyền
+Clip {N} = file gốc {GOC} (dài gốc {DAI} s). Lô (thư mục làm việc): {LO}
+Bạn được một phần mềm tự động gọi, KHÔNG có người ngồi trả lời: đừng hỏi lại, tự quyết theo hướng dẫn và ghi giả định vào "bao_cao".
+
+CÁCH CHẠY CÔNG CỤ (giống nhau trên mọi máy, mọi loại cửa sổ lệnh — không cần đặt biến môi trường):
+  {CHAY} <tên script> [tham số …]
+lệnh này chạy script của bộ công cụ với thư mục làm việc = lô (đường dẫn tương đối trong tham số tính từ lô). Python để tự viết
+đoạn tính toán nhỏ: {PY} (numpy có sẵn; đọc wav bằng module wave). File JSON ghi bằng công cụ ghi file của bạn, UTF-8.
+CHỈ ghi bt/tmp{N}/… (file tạm) và NỘP kết quả bằng lệnh ở cuối. Dây chuyền nền xử lý bt/clip{N}.json NGAY khi file xuất hiện
+→ không tự tạo bt/clip{N}.json; ghi đủ mọi trường vào bt/tmp{N}/clip{N}.json rồi nộp MỘT LẦN:
+  {CHAY} nop_bt.py {N}
+(lệnh này kiểm file rồi mới chuyển sang bt/; báo lỗi thì sửa file tạm và nộp lại).
+KHÔNG dừng / kill tiến trình nào ngoài tiến trình chính bạn chạy (dây chuyền nền day_chuyen.py + các bước của nó đang chạy).
+Trước khi nộp: không chữ nào (sau va_tu) nằm VẮT qua mép drop (s < mép < e) — lỗi 'tu ngoai keep+drop' làm kẹt dây chuyền
 (lo-0510 clip 25 'Và' 6,14; lo-3010 clip 3 'Mình' 111,0): dời mép drop vào chỗ trũng hoặc dời chữ hẳn vào/ra khỏi drop.
 
-NGHE LẠI (nhận giọng lại khúc ngắn): KHÔNG tự viết script Whisper. Ghi danh sách việc rồi chạy công cụ chung (GPU, ~1–2 s/khúc):
-  echo '[{"id":"x1","a":61.2,"b":64.0,"model":"v3"},{"id":"x1b","a":61.2,"b":64.0,"model":"v2","prompt":"Thạc sĩ Đức"}]' > bt/tmp{N}/viec.json
-  {PYMLX} {S}/nghe_lai.py {LO}/audio/v{N}.wav bt/tmp{N}/viec.json bt/tmp{N}/kq.jsonl
+NGHE LẠI (nhận giọng lại khúc ngắn): KHÔNG tự viết script Whisper. Ghi danh sách việc vào bt/tmp{N}/viec.json, ví dụ
+  [{"id":"x1","a":61.2,"b":64.0,"model":"v3"},{"id":"x1b","a":61.2,"b":64.0,"model":"v2","prompt":"Thạc sĩ Đức"}]
+rồi chạy công cụ chung (GPU, vài giây mỗi khúc + ~20 s nạp mô hình):
+  {CHAY} nghe_lai.py audio/v{N}.wav bt/tmp{N}/viec.json bt/tmp{N}/kq.jsonl
 Mỗi dòng kết quả: {"id","text","words":[[chữ, s, e, xác_suất]]} theo GIÂY GỐC. Gom mọi khúc nghi ngờ vào MỘT lần chạy.
-Công cụ có KHOÁ GPU (các agent xếp hàng, có thể chờ vài phút — cứ chờ). TUYỆT ĐỐI không tự import mlx_whisper / faster_whisper:
-nhiều tiến trình nạp mô hình cùng lúc làm hết 24 GB bộ nhớ và treo máy (lô lo-0510, 09/10).
+Công cụ có KHOÁ GPU (xếp hàng, có thể chờ vài phút — cứ chờ). TUYỆT ĐỐI không tự import mlx_whisper / faster_whisper:
+nhiều tiến trình nạp mô hình cùng lúc làm hết bộ nhớ và treo máy.
 
-ĐỌC TRƯỚC: {S}/../references/kenh-thac-si-anh-duc.md (mục 2, 3, 6, 9, 5c và các khối "Bài học lô…"), {S}/../references/authoring.md,
-/Users/dr/AI/ds-video-vertical/broll-anhduc/KHO.md, /Users/dr/AI/ds-video-vertical/nhac/kho/KHO-NHAC.md.
+ĐỌC TRƯỚC: {HO_SO}/kenh-thac-si-anh-duc.md (mục 2, 3, 6, 9, 5c và các khối "Bài học lô…"), {HO_SO}/authoring.md,
+{KHO_MD} (danh mục cảnh), {NHAC_MD} (danh mục nhạc).
 DỮ LIỆU: {LO}/v{N}.json = bản ghi Whisper (segments[] {start,end,text,words[{w,s,e}]}, GIÂY GỐC); {LO}/audio/v{N}.wav = micro 16 kHz mono.
 
 MÁY ĐÃ SOẠN SẴN (scripts/soan_san.py — ĐỌC TRƯỚC, đừng đo/dò lại từ đầu): {LO}/kiemtra/soan_c{N}.txt gồm lời nói theo câu (giây gốc),
 mọi chỗ nghi (khoảng trống có giọng, chữ đệm Whisper bỏ sót, từ dài bất thường, câu Whisper hay bịa) KÈM kết quả nghe lại v3 + v2, cụm lặp
 (nghi nói lại) và câu nghi nói với người quay. Việc dời mốc đầu từ đặt trên lặng đã làm sẵn: bt/tmp{N}/tudong_va_tu.json → CHÉP NGUYÊN các
-nhóm đó vào "va_tu" (trước các nhóm của bạn). Sau khi dựng, máy còn tự kiểm mép cắt / lặng nối / chữ mất (kiem_tu_dong.py) rồi một agent
+nhóm đó vào "va_tu" (trước các nhóm của bạn). Sau khi dựng, máy còn tự kiểm mép cắt / lặng nối / chữ mất (kiem_tu_dong.py) rồi một lượt
 xem lại → mép drop chỉ cần đặt vào khoảng giữa hai từ (ghep_bt tự kéo về ranh từ), KHÔNG cần đo RMS từng mép. Mục tiêu ~10–15 phút.
 Phần việc của bạn là QUYẾT ĐỊNH: câu nào bỏ, chữ nào sửa, vá lời thật ở chỗ Whisper bịa/bỏ sót (dựa vào kết quả nghe lại đã có; chỉ
 nghe thêm khi còn mâu thuẫn), tiêu đề, b-roll, nhạc, hashtag. Máy CHƯA bắt được: chữ mở câu ngắn ("Và", "Thì", "và") Whisper đặt đè lên lặng ngay sau đuôi chữ trước (lô lo-0510 clip 6:
@@ -33,8 +42,8 @@ VIỆC PHẢI LÀM (mọi mốc là GIÂY GỐC):
 2. "drops": câu nói lại/vấp (giữ lần SẠCH, trọn), nói ngoài lề với người quay, tiếng cười, phần trước câu đầu và sau câu kết; mỗi drop
    [a, b, "lý do + mức âm hai mép"]; không bỏ nội dung chỉ vì dài; không chồng nhau.
 3. "va_tu": [{"xoa": [["từ", s_hiện_tại]], "them": [["từ", s, e]], "doi": [["từ", s_cũ, s_mới, e_mới]], "ly_do": ".."}] (từ viết đúng
-   như trong v{N}.json, s khớp ±0,03 s). Tự kiểm trên bản sao: chép config.json, v{N}.json, bt/clip{N}.json sang bt/tmp{N}/sim rồi
-   `DSV_BATCH=<sim> {PY} {S}/va_tu.py {N} --thu`.
+   như trong v{N}.json, s khớp ±0,03 s). Tự kiểm trên bản sao: chép config.json, v{N}.json và bt/tmp{N}/clip{N}.json (đặt vào
+   <sim>/bt/clip{N}.json) sang thư mục bt/tmp{N}/sim rồi chạy   {CHAY0} "{LO}/bt/tmp{N}/sim" va_tu.py {N} --thu
 4. "fixes": nghe nhầm → đúng (mục 9 hồ sơ kênh + thuật ngữ). fixes.json GỘP CHO CẢ LÔ: khoá phải đủ dài/cụ thể (≥ 3 chữ, hoặc
    một từ chỉ có thể là lỗi nhận giọng như "maze") — lô lo-0510: khoá "của bác" → "cô bác" biến mọi "của bác sĩ" thành "cô bác sĩ". Cụm sửa KHÁC số từ ("cô chuyên trị" → "cô chú anh chị") thì tự đặt mốc
    từng chữ bằng va_tu "xoa"+"them" thay vì dựa vào fixes. Không chắc → nghe lại; vẫn không chắc → cách viết an toàn + ghi bao_cao.
@@ -44,34 +53,36 @@ VIỆC PHẢI LÀM (mọi mốc là GIÂY GỐC):
    và "nhan": ["TỪ KHOÁ", ..] — 1–2 cụm từ khoá chính (đúng chữ trong hai câu) sẽ tô màu vàng.
 6. "cta": "thả tim / like / chia sẻ (video)" → {"type":"like","src": đầu chữ "thả/chia","dur":3.5}; "theo dõi / đăng ký kênh" →
    {"type":"follow","src": đầu chữ "theo/đăng","dur":3.0}. "Nhắn tin cho Thạc sĩ Đức" KHÔNG phải like/follow. Không có thì [].
-7. "slots": 4–5 cảnh b-roll, MỖI CẢNH CHẠY TRỌN 8 GIÂY (người dùng 05/10/2026: "để nguyên độ dài khoảng 8 giây cho trọn vẹn cảm xúc").
-   Chỉ ghi {"src_a": giây gốc bắt đầu, "clip": "057", "ly_do": "lời nói trong 8 s đó → vì sao hợp"}; công cụ tự tính đúng 8 s trên
-   bản dựng và tự khớp mép với cú cắt. Đặt src_a ở ĐẦU một câu/đoạn mô tả (triệu chứng, tình huống, cơ chế, cách làm) mà 8 s sau đó
+7. "slots": tối đa 5 cảnh b-roll (thường 4–5; video bài tập / hướng dẫn động tác thì 0–2), MỖI CẢNH CHẠY TRỌN 8 GIÂY (người dùng 05/10/2026: "để nguyên độ dài khoảng 8 giây cho trọn vẹn cảm xúc").
+   Ghi {"src_a": giây gốc bắt đầu, "ly_do": "lời nói trong 8 s đó → cảnh gì hợp", "can": {…}}; công cụ tự tính đúng 8 s trên bản dựng
+   và tự khớp mép với cú cắt. Đặt src_a ở ĐẦU một câu/đoạn mô tả (triệu chứng, tình huống, cơ chế, cách làm) mà 8 s sau đó
    không cần nhìn mặt; KHÔNG che câu tiêu đề (bắt đầu sau het_cau_src ≥ 1 s), câu chốt "Thạc sĩ Đức lưu ý…", lời kêu gọi nhắn tin/like.
+   KHÔNG CHE ĐOẠN LÀM MẪU (người dùng 30/11/2026): lúc người nói TỰ LÀM / hướng dẫn động tác (xoa tay, xoa bụng, bấm huyệt, vươn vai,
+   hít thở…) thì người xem cần nhìn chính người nói — KHÔNG đặt khe ở đó. Bạn không thấy hình, nên nhận ra qua LỜI: "như thế này",
+   "làm theo", "các bạn nhìn", "cô bác đặt tay lên bụng / mình xoa…", "cổ tay này, cổ chân này", "hít vào, thở ra", "giữ 5 giây".
+   Đặt khe ở đoạn GIẢI THÍCH tác dụng / cơ chế / hậu quả (vd "động tác này giúp bơm máu lên não"). Máy kiểm lại lúc nộp: khe nào
+   rơi vào lời làm mẫu sẽ bị trả lại. Video gần như toàn bài tập thì chỉ đặt 0–2 khe ở phần mở đầu / phần nói lợi ích — đừng cố cho đủ số.
    Giữa hai cảnh ≥ 8 s mặt người nói; cảnh 1 trong ~5–15 s sau tiêu đề; rải đều cả bài; ưu tiên che chỗ nhiều cú cắt nhảy sát nhau.
-   KHO CẢNH NẰM TRÊN DRIVE, máy chỉ có CHỮ (tên, từ khoá, mô tả — KHO.md + bộ dò dưới đây; người dùng 22/11/2026). Chọn ứng viên bằng chữ,
-   rồi TẢI các ứng viên định chọn về lô để nhìn trước khi chốt (2–3 ứng viên mỗi khe, ~5 s mỗi cảnh, cảnh đã tải thì bỏ qua):
-     DSV_BATCH={LO} "{PYGF}" {S}/tai_canh.py <số> <số> …      (số 3 chữ số hoặc mã TK)
-   → dải 5 khung {LO}/canh/khung/<số>.jpg (0,8 / 2,4 / 4 / 5,6 / 7,2 s). Cả 8 s (2–3 cảnh bên trong) phải hợp lời; mỗi clip ≤ 1 lần/video,
-   tránh trùng bộ cảnh của clip kề. KHÔNG ghi vào khe một cảnh bạn chưa xem dải khung.
-   DÒ KHO BẰNG MÁY trước khi chọn (cùng bộ dò của phần mềm Ghép video Flow: trùng từ khoá → chứa → gần → cùng nghĩa; ~10 s):
-   ghi bt/tmp{N}/tim.json = [{"id": "k1", "de_xuat": ["cảnh muốn có, nói ngắn", "cách nói khác"], "cau": "lời nói trong 8 s đó"}, …] rồi
-     "{PYGF}" {S}/tim_canh.py bt/tmp{N}/tim.json bt/tmp{N}/tim_kq.json 2>/dev/null
-   → mỗi khe: ứng viên (✔ = khớp; số cảnh, mã TK, điểm nghĩa, trạng thái, số lần đã dùng — ưu tiên cảnh ít dùng) hoặc THIẾU. Bộ dò chỉ so CHỮ nên
-   hay khớp nhầm theo một từ chung ("ban đêm", "buổi tối") — bạn tải ứng viên về, xem dải khung rồi mới chọn.
-   CẢNH THIẾU (người dùng 20/11/2026: "cảnh nào còn thiếu thì điền vào kho trước, đợi tôi tạo cảnh đó xong mới edit tiếp"): câu ĐÁNG có
-   hình minh hoạ riêng mà bộ dò báo THIẾU, hoặc ứng viên xem khung thấy lệch nghĩa → vẫn ghi khe đó và thêm trường
-     "thieu": {"ten": "tên cảnh 4–9 chữ", "tu_khoa": "4–6 từ khoá cách nhau dấu phẩy", "mo_ta": "1 câu tả hình: ai (cô/chú trung niên người Việt) làm gì, ở đâu, ánh sáng"}
-   còn "clip" = cảnh TẠM gần nghĩa nhất chấp nhận được, hoặc "" nếu không cảnh nào tạm được (khe đó sẽ bỏ nếu cảnh mới không kịp tạo).
-   Ứng viên trạng thái "cho_tao" (Sheet đã có dòng, chưa ai tạo) mà đúng ý → thêm "tk": "<mã TK đó>" vào "thieu" để không sinh dòng trùng.
-   Cả lô sẽ CHỜ người dùng tạo các cảnh này rồi mới dựng,
-   nên đừng ngại đánh dấu thiếu khi cảnh riêng làm video hay hơn rõ; nhưng KHÔNG đánh dấu cho câu chung chung, và KHÔNG gán cảnh lệch nghĩa cho đủ số.
-8. "nhac": một tên trong /Users/dr/AI/ds-video-vertical/nhac/kho/prep/catalog.json hợp cảm xúc chủ đạo. {NHAC_GOI_Y}
+   CHỌN CẢNH MÙ (người dùng 29/11/2026): bạn KHÔNG xem kho, KHÔNG tìm, KHÔNG tải, KHÔNG xem cảnh (đừng chạy tim_canh.py / tai_canh.py).
+   Chỉ MÔ TẢ cảnh cần cho mỗi khe trong "can", viết ĐÚNG như một dòng của tab Kho Thần Kinh — sau khi bạn nộp, MÁY tự so với kho:
+   có cảnh khớp thì dùng, không có thì ghi nguyên ba ô này lên Sheet để người dùng tạo cảnh. Vì vậy viết sao cho người khác đọc là
+   tạo được cảnh, và máy dò từ khoá ra được:
+     "can": {"ten": "Tên clip / ảnh — 4–9 chữ, KHÔNG đuôi .mp4, nói rõ hình (vd: Ngâm khuấy hạt chia nở trong cốc)",
+             "tu_khoa": "6–10 từ / cụm từ khoá viết thường, cách nhau dấu phẩy: tên vật / món / bệnh, hành động, triệu chứng, cả cách nói
+                         thường gặp (vd: hạt chia, ngâm hạt, cốc nước, chất xơ, hạt nở, khuấy thìa)",
+             "mo_ta": "Mô tả cảnh (1 câu): thời điểm + ánh sáng, AI làm gì (cô / chú trung niên người Việt), Ở ĐÂU, cận cảnh vật gì;
+                       không chữ, không con số trên hình (vd: Trong bếp nhà Việt buổi sáng, bàn tay cô trung niên người Việt đổ hạt chia
+                       vào cốc nước trong rồi khuấy nhẹ, cận cảnh hạt nở lớp gel, ánh sáng tự nhiên ấm.)"}
+   Mỗi khe MỘT cảnh cụ thể, đúng nghĩa lời nói trong 8 s đó; các khe trong video khác nhau rõ. KHÔNG đặt khe cho câu chung chung.
+8. "nhac": ĐÚNG một tên bài trong {NHAC_MD} (danh sách máy đọc: {NHAC_CAT}) hợp cảm xúc chủ đạo. {NHAC_GOI_Y}
 9. "title_hashtag": theo authoring.md: "CLIP {N} — <chủ đề>", tiêu đề đăng bài, 2–3 câu tóm tắt ĐÚNG lời (theo lời đã sửa), dòng kêu
    gọi đúng như anh ấy nói, 4 hashtag gồm #thacsiduc.
 10. "bao_cao" NGẮN GỌN: (1) vùng đã vá; (2) đoạn đã bỏ; (3) fixes; (4) tiêu đề/CTA/nhạc; (5) điểm cần người nghe lại + MỌI liều lượng/
    thảo dược/khẳng định y khoa (con số, chỗ mâu thuẫn trong clip hoặc với clip khác).
 
-File bt/clip{N}.json: {"clip": {N}, "fixes": {..}, "va_tu": [..], "drops": [..], "title": {"text","lines","het_cau_src","vuong"?,"nhan"?}, "cta": [..],
-"slots": [{"src_a","clip","ly_do","thieu"?}], "nhac": "..", "title_hashtag": "..", "bao_cao": ".."} — UTF-8, ensure_ascii=False, json.load đọc lại được.
-Câu trả lời cuối: đã ghi file + số drop, số nhóm va_tu, số slot (mã cảnh), số khe "thieu" (tên cảnh + giây gốc + cảnh tạm), nhạc, tiêu đề, nguyên văn bao_cao.
+LƯU Ý CÔNG CỤ: lệnh nào lỗi hoặc chạy lâu bất thường thì KHÔNG tìm cách vượt hộp cát / xin quyền đặc biệt / dừng tiến trình khác (bộ an toàn sẽ chặn cả lượt) — bỏ qua bước đó, ghi vào bao_cao và làm tiếp phần còn lại.
+File bt/tmp{N}/clip{N}.json: {"clip": {N}, "fixes": {..}, "va_tu": [..], "drops": [..], "title": {"text","lines","het_cau_src","vuong"?,"nhan"?}, "cta": [..],
+"slots": [{"src_a","ly_do","can": {"ten","tu_khoa","mo_ta"}}], "nhac": "..", "title_hashtag": "..", "bao_cao": ".."} — UTF-8, không escape chữ có dấu, json.load đọc lại được.
+KẾT THÚC: chạy {CHAY} nop_bt.py {N} và thấy dòng "ĐÃ NỘP". Nếu nop_bt.py chỉ báo lỗi QUYỀN GHI (PermissionError / Access denied —
+hộp cát chặn ghi) thì KHÔNG cần làm gì thêm: miễn bt/tmp{N}/clip{N}.json đã đủ và đúng, máy sẽ tự nộp hộ sau khi bạn kết thúc. Câu trả lời cuối: đã nộp + số drop, số nhóm va_tu, số slot (mã cảnh),
+số khe dùng cảnh có sẵn / số khe THIẾU (nop_bt.py in ra sau khi máy khớp kho), nhạc, tiêu đề, nguyên văn bao_cao.

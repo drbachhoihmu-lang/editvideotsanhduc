@@ -6,7 +6,7 @@ Nguồn hình là bản ĐÃ tách nền ở bước key.py.
 """
 import json, os, re, subprocess, sys
 import os
-import cfg
+import cfg, may
 import kenh_mic
 
 W = cfg.W
@@ -259,7 +259,7 @@ def focus_default(f, ss, dur, H):
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
                         "-of", "csv=p=0", f], capture_output=True, text=True)
     try:
-        w, h = (int(x) for x in r.stdout.strip().split(",")[:2])
+        w, h = (int(x) for x in r.stdout.split()[0].split(",")[:2])
     except ValueError:
         return 0.5
     sh = h * 1080.0 / w                       # chieu cao sau khi co ve ngang 1080
@@ -491,9 +491,9 @@ def build(n):
     if dly < 0:
         # hinh dang di truoc -> keo hinh cham lai bang cach chen frame dau
         p.append("[%s]tpad=start_mode=clone:start_duration=%.3f,"
-                 "ass=%s[%s]" % (cur, -dly / 1000.0, ass, vout))
+                 "ass=%s%s[%s]" % (cur, -dly / 1000.0, ass, may.phong_cho_lo(W), vout))
     else:
-        p.append("[%s]ass=%s[%s]" % (cur, ass, vout))
+        p.append("[%s]ass=%s%s[%s]" % (cur, ass, may.phong_cho_lo(W), vout))
     if use_cov:
         idx = inputs.count("-i")
         inputs += ["-loop", "1", "-framerate", "30", "-t", "%.3f" % COVER_DUR, "-i", cov]

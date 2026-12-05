@@ -30,8 +30,8 @@ def _corr(path, ss=30, t=30):
 
 
 def mic_channel(path):
-    ch = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=channels",
-                         "-of", "csv=p=0", path], capture_output=True, text=True).stdout.strip()
+    ch = (subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=channels",
+                         "-of", "csv=p=0", path], capture_output=True, text=True).stdout.split() or [""])[0].strip(",")
     if ch != "2":
         return None
     l, r = _lufs(path, "FL"), _lufs(path, "FR")

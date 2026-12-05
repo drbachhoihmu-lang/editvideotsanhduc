@@ -4,6 +4,7 @@ Dung: python kiemtra.py [thu_muc_remotion] [thu_muc_sfx]
 In tung muc DAT / THIEU kem cach sua. Khong sua gi tren may.
 """
 import importlib, os, shutil, subprocess, sys
+import may  # noqa: F401 - UTF-8 cho Windows (phai truoc moi lenh in)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
@@ -54,10 +55,19 @@ for f in ("models/face_landmarker.task", "models/selfie_multiclass_256x256.tflit
 font = "C:/Windows/Fonts/seguibl.ttf" if os.name == "nt" else os.path.expanduser("~/Library/Fonts/BeVietnamPro-Black.ttf")
 bao(os.path.exists(font) or bool(os.environ.get("DSV_THUMB_FONT")), "phong %s (phu de, thumbnail)" % os.path.basename(font),
     "dat DSV_THUMB_FONT=<file .ttf dam co tieng Viet>; phu de: sua Style trong scripts/build.py")
-if os.name != "nt":
-    for f in ("Montserrat-Black.ttf", "Montserrat-ExtraBold.ttf"):
-        bao(os.path.exists(os.path.expanduser("~/Library/Fonts/" + f)), "phong %s (kieu Anh Duc)" % f,
-            "tai tu github.com/JulietaUla/Montserrat (fonts/ttf) vao ~/Library/Fonts")
+for f in ("Montserrat-Black.ttf", "Montserrat-ExtraBold.ttf"):
+    bao(os.path.exists(os.path.join(SKILL, "fonts", f)) or os.path.exists(os.path.expanduser("~/Library/Fonts/" + f)), "phong %s (kieu Anh Duc)" % f,
+        "tai tu github.com/JulietaUla/Montserrat (fonts/ttf) vao thu muc fonts/ cua bo cong cu")
+print("== AI (bo nao bien tap / xem lai)")
+try:
+    sys.path.insert(0, HERE)
+    import nao
+    for t in nao.TEN:
+        p = nao.tim_lenh(t)
+        print("  %s %s%s" % ("CO   " if p else "CHUA ", nao.TEN[t], " -> " + p if p else " (chua cai CLI)"))
+    print("  ...   thu ket noi that: python scripts/nao.py kiem-tra")
+except Exception as e:
+    print("  ...   khong doc duoc cai dat AI: %s" % e)
 
 if len(sys.argv) > 1:
     print("== Du an Remotion: %s" % sys.argv[1])
@@ -70,6 +80,8 @@ if len(sys.argv) > 2:
     print("== Kho sound effect: %s" % sfx)
     can = ["woosh.MP3", "pop whoosh.MP3", "fast whoosh.MP3", "UI check.MP3", "ding.MP3", "correct ding.MP3",
            "clik.MP3", "camerashut.MP3", "click mouse.MP3"]
+    if os.path.exists(os.path.join(sfx, "vut_tieu_de.wav")):   # kho rieng cua kenh Anh Duc: chi dung 4 tieng tu tao (9 ten kia la cua kenh Bac si Hoi)
+        can = ["vut_tieu_de.wav", "ting_broll.wav", "ting_like.wav", "click_follow.wav"]
     co = {f.lower() for f in os.listdir(sfx)} if os.path.isdir(sfx) else set()
     for f in can:
         bao(f.lower() in co, f, "them file hoac doi ten file tuong duong thanh '%s'" % f)

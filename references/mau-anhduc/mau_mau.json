@@ -1,0 +1,7 @@
+{
+ "_ghi_chu": "Số đo màu của reel mẫu kênh Thạc sĩ Anh Đức (trung vị Lab, 20 khung nói) — chép lại từ references/kenh-thac-si-anh-duc.md mục 3c vì file gốc hoc-mau/thac-si-anh-duc/mau_mau.json nằm ở máy Mac. Có file gốc thì đặt vào <dữ liệu>/hoc-mau/thac-si-anh-duc/mau_mau.json, bộ công cụ sẽ ưu tiên file đó.",
+ "nen": {"L": 18.0, "a": 7.0, "b": 8.5, "chroma": 11.0},
+ "da": {"L": 60.6, "a": 18.0, "b": 21.0, "chroma": 27.7},
+ "moi": {"L": 46.7, "a": 30.0, "b": 17.0, "chroma": 34.5},
+ "vignette_goc/giua": 0.96
+}

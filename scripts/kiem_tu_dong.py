@@ -14,7 +14,8 @@ import numpy as np
 import cfg
 
 HERE = os.path.dirname(os.path.abspath(__file__)); W = cfg.W; SR = 16000; FR = 320   # khung 20 ms
-PYMLX = os.path.expanduser("~/AI/ds-video-vertical/.venv-mlx/bin/python")
+import may
+PYMLX = may.PY_WHISPER
 CO_GIONG = -22.0
 
 n = int(sys.argv[1])

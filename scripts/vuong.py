@@ -14,7 +14,7 @@ Ra: final_vuong/clipN.mp4 + ảnh bìa vuông <deliver>/thumb/clipN.jpg. Dùng: 
 """
 import json, os, subprocess, sys
 from PIL import Image, ImageDraw, ImageFont
-import cfg
+import cfg, may
 
 S, PHONG, NEN = 1080, 1.25, "#1E3A2F"          # cạnh khung vuông, độ phóng video ngang, màu hai dải
 LE, CHU_MAX, VIEN = 50, 0.42, 4                # lề trái/phải của chữ (px), chữ cao tối đa so với dải, viền chữ (px)
@@ -49,7 +49,7 @@ def manh(cau, nhan):
 def ve_chu(n, t):
     """Ảnh trong suốt 1080x1080 chỉ có hai câu tiêu đề (hai dải màu do ffmpeg tô)."""
     st = cfg.C.get("sub", {})
-    font = subprocess.run(["fc-match", "-f", "%{file}", st.get("font", "Montserrat Black")], capture_output=True, text=True).stdout.strip()
+    font = may.phong(st.get("font", "Montserrat Black"))
     nhan = sorted((x.strip().upper() for x in t.get("nhan") or []), key=len, reverse=True)
     im = Image.new("RGBA", (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(im); co_ds = []
     for cau, cy in zip(hai_cau(t), (DAI / 2, S - DAI / 2)):

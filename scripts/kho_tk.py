@@ -7,12 +7,13 @@ cấp số khi đồng bộ (dong_bo): TK081 trở lên = số TK + 98, còn l�
 Video chỉ tải về thư mục <lô>/canh/ khi cần xem hoặc cần dựng (tai_canh.py) và đi cùng lô khi người dùng bấm dọn lô.
 Chỉ dùng thư viện chuẩn -> chạy được bằng python nào cũng được; đọc / ghi Sheet thì dùng gf.py (python của Ghép video Flow).
 """
-import fcntl, json, os, re, shutil, unicodedata
+import json, os, re, shutil, unicodedata
+import may
 
 SHEET_ID = "1n_rCUBFRCLi5NlDZovoDvHZd3ETCLtjKeLNPxHOAqUY"
 TAB, GID = "Kho Thần Kinh", 1568548307
 SHEET_URL = "https://docs.google.com/spreadsheets/d/%s/edit#gid=%d" % (SHEET_ID, GID)
-BROLL_DIR = os.path.expanduser("~/AI/ds-video-vertical/broll-anhduc")
+BROLL_DIR = may.BROLL_DIR
 VUNG = "'%s'!A1:I" % TAB
 CHI_MUC = BROLL_DIR + "/chi_muc.json"
 MUC_KHO_MD = "## KHO THẦN KINH — cấp số tự động (kho_tk.dong_bo)"
@@ -79,7 +80,7 @@ def dong_bo(hang):
     link của cảnh đã có, cấp số cho cảnh mới ĐÃ CÓ LINK (dòng chưa có link = đang chờ người dùng tạo, chưa vào bảng).
     Thêm dòng mô tả cảnh mới vào KHO.md. -> (bảng chữ, [mục mới])."""
     with open(BROLL_DIR + "/.chi_muc.lock", "w") as khoa:
-        fcntl.flock(khoa, fcntl.LOCK_EX)                       # hai tiến trình đồng bộ cùng lúc không được cấp trùng số
+        may.khoa(khoa)                       # hai tiến trình đồng bộ cùng lúc không được cấp trùng số
         cm = chi_muc(); ma = theo_ma(cm); moi = []
         for d in tu_hang(hang):
             fid = drive_id(d["link"])
@@ -101,7 +102,8 @@ def dong_bo(hang):
                 shutil.copy(CHI_MUC, CHI_MUC + ".bak")
             os.replace(tam, CHI_MUC)
         if moi:
-            kho_md = BROLL_DIR + "/KHO.md"; s = open(kho_md, encoding="utf-8").read()
+            kho_md = BROLL_DIR + "/KHO.md"
+            s = open(kho_md, encoding="utf-8").read() if os.path.exists(kho_md) else "# Kho cảnh minh hoạ kênh Thạc sĩ Anh Đức (chỉ là CHỮ — video nằm trên Drive)\n"
             if MUC_KHO_MD not in s:
                 s = s.rstrip("\n") + "\n\n" + MUC_KHO_MD + "\n"
             s = s.rstrip("\n") + "\n" + "\n".join("- %s %s — %s (%s; từ khoá: %s)" % (x["so"], x["ten"], x["mo_ta"], x["ma"], x["tu_khoa"]) for x in moi) + "\n"

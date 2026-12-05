@@ -9,6 +9,7 @@ Sau khi chay, dat bien moi truong DSV_BATCH tro toi thu muc lo (hoac cd vao do)
 roi chay cac buoc trong SKILL.md.
 """
 import argparse, json, os, shutil, sys
+import may
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -29,7 +30,7 @@ KIEU = {
         "cut": {"max_gap": 0.45, "pad_head": 0.10, "pad_tail": 0.16, "edge_head": 0.06, "edge_tail": 0.10,
                 "edge_reach": 0.9, "min_keep": 0.30},
         # nhac nen: ban da CAT 2 s im dau bai (bai goc mo dau im -> moi noi lap lom 11 dB), muc -1 dB + duck 3
-        "music_bed": os.path.expanduser("~/AI/ds-video-vertical/nhac/San Nha Chieu Me (cat 2s dau).mp3"),
+        "music_bed": may.nhac_mac_dinh(),
         "music_rel": -1.0, "music_duck_ratio": 3,
         # video chua lanh: nguoi dung che SFX qua nhieu (04/10/2026) -> tieng nho hon, "pling" b-roll cach nhau >= 20 s
         "sfx_map": {"title": ["vut_tieu_de.wav", -30.0, 0.17], "broll": ["ting_broll.wav", -32.0, -0.03],

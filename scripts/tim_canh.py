@@ -1,71 +1,121 @@
 # -*- coding: utf-8 -*-
-"""Dò cảnh minh hoạ trong kho bằng ĐÚNG bộ dò của phần mềm Ghép video Flow (minh_hoa.khop_tu_khoa): 4 mức
-1 trùng hẳn từ khoá → 2 chứa nhau → 3 gần giống → 4 cùng nghĩa (vector câu chạy trên máy). Không mức nào khớp = THIẾU.
-Kho dò = tab "Kho Thần Kinh" (cột Từ khoá, Tên, Mô tả) + kho cũ 001–087 và cảnh mã MH (chữ trong bảng broll-anhduc/chi_muc.json).
+"""Dò cảnh minh hoạ trong kho theo CHỮ (bản độc lập — không còn dùng bộ dò của phần mềm Ghép video Flow). 4 mức:
+1 trùng hẳn từ khoá → 2 chứa nhau → 3 gần giống (gõ khác vài chữ / đảo từ) → 4 gần nghĩa theo các từ chung với tên, từ khoá,
+mô tả của cảnh (trọng số theo độ hiếm của từ). Không mức nào khớp = THIẾU.
+Kho dò = tab "Kho Thần Kinh" (cột Từ khoá, Tên, Mô tả) + cảnh không thuộc tab đó trong bảng chữ broll-anhduc/chi_muc.json.
 Chỉ dò trên CHỮ — video nằm ở Drive. Bộ dò chỉ ĐƯA ỨNG VIÊN và kết luận thiếu; người biên tập tải các ứng viên định chọn
-(PYGF tai_canh.py <số> …) rồi xem dải khung <lô>/canh/khung/<số>.jpg mới chốt.
+(tai_canh.py <số> …) rồi xem dải khung <lô>/canh/khung/<số>.jpg mới chốt.
 
-Chạy bằng python của Ghép video Flow (gf.PYGF):
-  PYGF tim_canh.py viec.json [kq.json]   viec = [{"id": "a", "de_xuat": ["trằn trọc nửa đêm", "nhìn đồng hồ"], "cau": "lời nói 8 s"}]
-  PYGF tim_canh.py "từ khoá 1" "từ khoá 2"     (tra nhanh một cảnh)
+  python tim_canh.py viec.json [kq.json]   viec = [{"id": "a", "de_xuat": ["trằn trọc nửa đêm", "nhìn đồng hồ"], "cau": "lời nói 8 s"}]
+  python tim_canh.py "từ khoá 1" "từ khoá 2"     (tra nhanh một cảnh)
 Mỗi kết quả: {"id", "thieu", "muc", "giai_thich", "ung_vien": [{"so", "tk", "ten", "mo_ta", "tu_khoa", "diem", "trang_thai", "so_lan"}]}
 trang_thai: "co" = cảnh có trên Drive, dùng được (ghi số `so` vào khe; tải về bằng tai_canh.py khi cần xem) |
 "cho_tao" = đã có dòng trên Sheet nhưng chưa ai tạo cảnh (ghi "tk" đó vào thieu của khe, đừng thêm dòng mới).
 """
-import json, os, re, sys
-from pathlib import Path
+import difflib, json, math, os, re, sys
+import gf, kho_tk, may  # noqa: F401
 
-os.environ.setdefault("HF_HUB_OFFLINE", "1")                # model đã tải sẵn trong máy, khỏi hỏi mạng
-os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
-os.environ.setdefault("TRANSFORMERS_VERBOSITY", "error")
-import gf, kho_tk
-import minh_hoa, vector_kho
-import transformers
-
-transformers.utils.logging.disable_progress_bar()
-
-vector_kho.CACHE_DIR = Path(kho_tk.BROLL_DIR)                 # vector của kho Anh Đức để riêng, không ghi vào thư mục Ghép video Flow
-vector_kho.CACHE = vector_kho.CACHE_DIR / "vector_kho.npz"
 SO_GAN = 5                                                    # số cảnh gần nghĩa nhất in kèm để tham khảo
+NGUONG_GAN, NGUONG_NGHIA = 0.82, 0.45
+BO = set("va la cua cho co khi thi ma o de roi rat nhung cac mot nhieu it trong tren duoi ra vao dang da se bi duoc nguoi "
+         "canh co chu trung nien viet nam anh sang tu nhien dieu nhe".split())   # từ quá chung trong mô tả cảnh
+tach = lambda t: [x.strip() for x in re.split(r"[,;/|]", t or "") if x.strip()]
+tu = lambda s: [w for w in kho_tk.khong_dau(s).split() if len(w) > 1 and w not in BO]
 
 
 def nap_kho():
-    """Đồng bộ bảng chữ từ Sheet rồi -> (danh sách Clip cho bộ dò, {id clip: thông tin hiển thị})."""
-    hang = gf.doc_vung(kho_tk.SHEET_ID, kho_tk.VUNG)
+    """Đồng bộ bảng chữ từ Sheet rồi -> [cảnh {id, tags, tags_kd, tu (tập từ), tt (thông tin hiển thị)}]."""
+    luu = os.path.join(kho_tk.BROLL_DIR, "kho_than_kinh_hang.json")   # bản chép các dòng của tab Kho Thần Kinh lần đọc được gần nhất
+    try:
+        hang = gf.doc_vung(kho_tk.SHEET_ID, kho_tk.VUNG)
+        try:
+            json.dump(hang, open(luu + ".tam", "w", encoding="utf-8"), ensure_ascii=False); os.replace(luu + ".tam", luu)
+        except OSError:                                        # trong hộp cát của AI không ghi được: bỏ qua
+            pass
+    except Exception:                                          # noqa: BLE001 — không có mạng (vd trong hộp cát của AI): dùng bản chép gần nhất
+        if not os.path.exists(luu):
+            raise
+        hang = json.load(open(luu, encoding="utf-8"))
+        print("  (không đọc được Sheet — dùng bản chép kho lúc %s)" % __import__("time").strftime("%H:%M %d/%m", __import__("time").localtime(os.path.getmtime(luu))), file=sys.stderr)
+        return _nap_tu(hang, kho_tk.chi_muc())
     cm, _ = kho_tk.dong_bo(hang)
-    ma, clips, tt = kho_tk.theo_ma(cm), [], {}
-    tach = lambda t: [x.strip() for x in re.split(r"[,;/|]", t) if x.strip()]
+    return _nap_tu(hang, cm)
+
+
+def _nap_tu(hang, cm):
+    """Dựng danh sách cảnh để dò từ các dòng của Sheet + bảng chữ trên máy."""
+    ma, kho = kho_tk.theo_ma(cm), []
+
+    def them(cid, tags, chu, tt):
+        kho.append({"id": cid, "tags_kd": [kho_tk.khong_dau(t) for t in tags if kho_tk.khong_dau(t)], "tu": set(tu(" ".join(tags) + " " + chu)), "tt": tt})
     for d in kho_tk.tu_hang(hang):
         f = ma.get(d["tk"])                              # số cảnh; None = dòng chưa có link (chờ tạo)
         if not tach(d["tu_khoa"]):
             continue
-        clips.append(minh_hoa._lap_clip(dict(id=d["tk"], ten=d["ten"], tags=tach(d["tu_khoa"]), mo_ta=d["mo_ta"], loai="video", thoi_luong=8.0), d["link"]))
-        tt[d["tk"]] = {"so": f or "", "tk": d["tk"], "ten": re.sub(r"\.mp4$", "", d["ten"]), "mo_ta": d["mo_ta"],
-                       "tu_khoa": d["tu_khoa"], "so_lan": d["so_lan"], "trang_thai": "co" if f else "cho_tao"}
-    for so, x in cm.items():                                   # cảnh không thuộc tab Kho Thần Kinh: kho cũ 001–087 + cảnh mã MH
-        if x["ma"].startswith("TK"):
+        them(d["tk"], tach(d["tu_khoa"]), d["ten"] + " " + d["mo_ta"],
+             {"so": f or "", "tk": d["tk"], "ten": re.sub(r"\.mp4$", "", d["ten"]), "mo_ta": d["mo_ta"], "tu_khoa": d["tu_khoa"],
+              "so_lan": d["so_lan"], "trang_thai": "co" if f else "cho_tao"})
+    for so, x in cm.items():                                   # cảnh không thuộc tab Kho Thần Kinh: kho cũ + cảnh mã MH
+        if x.get("ma", "").startswith("TK"):
             continue
-        chu = " — ".join(t for t in (x["ten"], x["mo_ta"]) if t)
-        tags = tach(x["tu_khoa"]) or tach(re.sub(r"\(.*?\)", "", chu))
-        clips.append(minh_hoa._lap_clip(dict(id="L" + so, ten=x["ten"] if x["tu_khoa"] else "", tags=tags, mo_ta=chu, loai="video", thoi_luong=8.0), ""))
-        tt["L" + so] = {"so": so, "tk": x["ma"], "ten": x["ten"], "mo_ta": x["mo_ta"], "tu_khoa": x["tu_khoa"], "so_lan": "", "trang_thai": "co"}
-    return clips, tt
+        chu = " — ".join(t for t in (x.get("ten"), x.get("mo_ta")) if t)
+        them("L" + so, tach(x.get("tu_khoa")) or tach(re.sub(r"\(.*?\)", "", chu)), chu,
+             {"so": so, "tk": x.get("ma", ""), "ten": x.get("ten", ""), "mo_ta": x.get("mo_ta", ""), "tu_khoa": x.get("tu_khoa", ""), "so_lan": "", "trang_thai": "co"})
+    df = {}
+    for c in kho:
+        for w in c["tu"]:
+            df[w] = df.get(w, 0) + 1
+    n = max(1, len(kho))
+    return kho, {w: math.log(1 + n / k) for w, k in df.items()}
 
 
-def do(viec, clips, tt):
+def _muc(q, c):
+    """Mức khớp chữ của một đề xuất (không dấu) với một cảnh: 1 / 2 / 3 hoặc 0."""
+    tot = 0
+    for t in c["tags_kd"]:
+        if q == t:
+            return 1
+        if len(q) >= 4 and len(t) >= 4 and (q in t or t in q) and min(len(q), len(t)) / max(len(q), len(t)) >= 0.45:
+            tot = 2
+        elif not tot and (difflib.SequenceMatcher(None, q, t).ratio() >= NGUONG_GAN or
+                          (len(q.split()) > 1 and set(q.split()) == set(t.split()))):
+            tot = 3
+    return tot
+
+
+def _diem(ws, c, idf):
+    """Điểm gần nghĩa 0–1: phần trọng số các từ của đề xuất có trong chữ của cảnh."""
+    tong = sum(idf.get(w, 3.0) for w in ws)
+    return sum(idf.get(w, 0) for w in ws if w in c["tu"]) / tong if tong else 0.0
+
+
+def do(viec, kho, idf):
     kq = []
     for v in viec:
         dx, cau = [x for x in v.get("de_xuat", []) if x.strip()], v.get("cau", "")
-        k = minh_hoa.khop_tu_khoa(dx, clips, van_ban=cau)
-        diem = {}
-        for q in dx:                                           # điểm nghĩa của từng cảnh (lấy cao nhất qua các đề xuất) -> danh sách tham khảo
-            for cid, s in vector_kho.diem_tung_clip(q, clips).items():
-                diem[cid] = max(diem.get(cid, 0.0), s)
-        khop = [c.id for c in k["clips"]] if k else []
+        muc, diem = {}, {}
+        for q in dx:
+            qk, ws = kho_tk.khong_dau(q), tu(q)
+            for c in kho:
+                m = _muc(qk, c)
+                if m:
+                    muc[c["id"]] = min(muc.get(c["id"], 9), m)
+                diem[c["id"]] = max(diem.get(c["id"], 0.0), _diem(ws, c, idf))
+        ws_cau = tu(cau)
+        for c in kho:                                          # lời nói trong 8 s chỉ cộng nhẹ, không tự làm một cảnh "khớp"
+            diem[c["id"]] = min(1.0, diem.get(c["id"], 0.0) + 0.15 * _diem(ws_cau, c, idf))
+        tot = min(muc.values()) if muc else None
+        khop = sorted((cid for cid, m in muc.items() if m == tot), key=lambda cid: -diem[cid])[:8] if tot else []
+        giai = {1: "trùng hẳn từ khoá", 2: "từ khoá chứa nhau", 3: "từ khoá gần giống"}.get(tot, "")
+        if not khop:
+            khop = [cid for cid, s in sorted(diem.items(), key=lambda x: -x[1]) if s >= NGUONG_NGHIA][:5]
+            if khop:
+                tot, giai = 4, "gần nghĩa theo từ chung (điểm ≥ %.2f) — PHẢI xem dải khung trước khi dùng" % NGUONG_NGHIA
         gan = [cid for cid, _ in sorted(diem.items(), key=lambda x: -x[1]) if cid not in khop][:SO_GAN]
+        tt = {c["id"]: c["tt"] for c in kho}
         uv = [dict(tt[cid], diem=round(diem.get(cid, 0.0), 2), khop=cid in khop) for cid in khop + gan]
-        kq.append({"id": v.get("id", ""), "de_xuat": dx, "thieu": k is None, "muc": k["muc"] if k else None,
-                   "giai_thich": k["giai_thich"] if k else "không mức nào khớp", "ung_vien": uv})
+        kq.append({"id": v.get("id", ""), "de_xuat": dx, "thieu": not khop, "muc": tot if khop else None,
+                   "giai_thich": giai if khop else "không mức nào khớp", "ung_vien": uv})
     return kq
 
 
@@ -75,8 +125,8 @@ if __name__ == "__main__":
         sys.exit(__doc__)
     la_file = a[0].endswith(".json") and os.path.exists(a[0])
     viec = json.load(open(a[0], encoding="utf-8")) if la_file else [{"id": "tra", "de_xuat": a}]
-    clips, tt = nap_kho()
-    kq = do(viec, clips, tt)
+    kho, idf = nap_kho()
+    kq = do(viec, kho, idf)
     if la_file and len(a) > 1:
         json.dump(kq, open(a[1], "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     for r in kq:

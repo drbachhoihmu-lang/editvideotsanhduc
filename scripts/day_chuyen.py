@@ -2,7 +2,7 @@
 """Day chuyen tu dong cho ca lo (kieu Anh Duc, quy trinh 30/10/2026): chay nen, tu lam cac buoc MAY theo file danh dau,
 agent chi lam bien tap (bt/clipN.json) va xem lai (kiemtra/xemlai_cN.done). Moi buoc ghi kiemtra/dc/<buoc>_N.done.
 
-  lamdep   : beauty.py --khop (ban giu nen that) -> prep_dep/clipN.mp4      (toi da LAMDEP song song, CPU)
+  lamdep   : chinh_mau.py (chinh mau ca khung, bang mau 3D + nen card do hoa) -> prep_dep/clipN.mp4      (toi da LAMDEP song song, CPU)
   soan     : soan_san.py N  -> kiemtra/soan_cN.txt                          (GPU, tuan tu qua khoa)
   tudong   : khi co bt/clipN.json: ap_kiemchung.py N + kiem_tu_dong.py N    (GPU qua khoa)
   dung     : khi co kiemtra/xemlai_cN.done va lamdep xong: ap_kiemchung.py N + dung.py N   (toi da DUNG song song)
@@ -13,17 +13,18 @@ config "mot_viec_nang": true (nguoi dung 18/11/2026, may 100% CPU): lamdep va du
 Log: kiemtra/dc/day_chuyen.log (dong "XONG clipN: {...}" cua dung.py). Dung: python day_chuyen.py N1-N2 [--lamdep 3 --dung 2]
 """
 import glob, json, os, subprocess, sys, time
-import cfg
+import cfg, may
 
 HERE = os.path.dirname(os.path.abspath(__file__)); PY = sys.executable; W = cfg.W
-MAU = os.path.expanduser("~/AI/ds-video-vertical/hoc-mau/thac-si-anh-duc/mau_mau.json")
+MAU = may.MAU_MAU
 a, b = sys.argv[1].split("-") if "-" in sys.argv[1] else (sys.argv[1], sys.argv[1])
 CLIPS = list(range(int(a), int(b) + 1))
 opt = lambda k, d: int(sys.argv[sys.argv.index(k) + 1]) if k in sys.argv else d
 LAMDEP, DUNG = opt("--lamdep", 3), opt("--dung", 2)
 DC = W + "/kiemtra/dc"; os.makedirs(DC, exist_ok=True)
+open(DC + "/pid_day_chuyen.txt", "w").write(str(os.getpid()))   # app đọc file này để biết dây chuyền của lô đang chạy
 env = dict(os.environ, DSV_BATCH=W)
-log = open(DC + "/day_chuyen.log", "a", buffering=1)
+log = open(DC + "/day_chuyen.log", "a", buffering=1, encoding="utf-8")
 say = lambda m: log.write(time.strftime("%H:%M:%S ") + m + "\n")
 done = lambda k, n: os.path.exists("%s/%s_%d.done" % (DC, k, n))
 mark = lambda k, n: open("%s/%s_%d.done" % (DC, k, n), "w").close()
@@ -32,7 +33,7 @@ CHO_CANH, MOT_VIEC = cfg.C.get("cho_canh", False), cfg.C.get("mot_viec_nang", Fa
 da_bao_cho = False
 
 def bat(buoc, n, cmd, out):
-    chay[(buoc, n)] = subprocess.Popen(cmd, cwd=W, env=env, stdout=open(out, "w"), stderr=subprocess.STDOUT)
+    chay[(buoc, n)] = subprocess.Popen(cmd, cwd=W, env=env, stdout=open(out, "w", encoding="utf-8"), stderr=subprocess.STDOUT)
     say("%s clip%d bat dau" % (buoc, n))
 
 def so(buoc): return sum(1 for (k, _) in chay if k == buoc)
@@ -59,6 +60,8 @@ while True:
         else:
             say("%s clip%d LOI (ma %d): %s" % (buoc, n, p.returncode, out.strip().split("\n")[-1][:300]))
             mark(buoc + "_loi", n)
+    if not os.path.exists(DC + "/luot.ok") and os.path.exists(DC + "/pid_dieu_phoi.txt"):
+        time.sleep(5); continue                            # chưa tới lượt của video này (luot.py): không bắt đầu việc mới
     mo = not CHO_CANH or os.path.exists(W + "/kiemtra/canh_du.done")
     san = [n for n in CLIPS if os.path.exists("%s/kiemtra/xemlai_c%d.done" % (W, n)) and done("tudong", n) and done("lamdep", n)
            and not done("dung", n) and not done("dung_loi", n)]
@@ -75,16 +78,16 @@ while True:
                 os.makedirs(W + "/prep_dep_cu", exist_ok=True); os.replace(dst, "%s/prep_dep_cu/clip%d.mp4" % (W, n))
             for f in glob.glob("%s/prep_dn/clip%d.mp4" % (W, n)):
                 os.remove(f)   # locon phai ghep lai tu prep_dep moi
-            bat("lamdep", n, [PY, HERE + "/beauty.py", "prep_mau/clip%d.mp4" % n, "prep_dep/clip%d.mp4" % n, "--khop", MAU, "--manh", "0.85"],
+            bat("lamdep", n, [PY, HERE + "/khoa_chay.py", "nang", "--", PY, HERE + "/chinh_mau.py", "prep_mau/clip%d.mp4" % n, "prep_dep/clip%d.mp4" % n],   # chỉnh màu TỔNG THỂ (29/11/2026, bỏ dò khuôn mặt) — thông số: tab Chỉnh màu
                 "%s/lamdep_%d.out" % (DC, n))
         if (not done("soan", n) and not done("soan_loi", n) and ("soan", n) not in chay and so("soan") < 1
                 and os.path.exists("%s/v%d.json" % (W, n))):   # cho nhan giong (transcribe_mlx) xong clip nay
             bat("soan", n, [PY, HERE + "/soan_san.py", str(n)], "%s/soan_%d.out" % (DC, n))
         if os.path.exists("%s/bt/clip%d.json" % (W, n)) and not done("tudong", n) and not done("tudong_loi", n) and ("tudong", n) not in chay:
-            bat("tudong", n, ["sh", "-c", "%s %s/ap_kiemchung.py %d && %s %s/kiem_tu_dong.py %d" % (PY, HERE, n, PY, HERE, n)],
+            bat("tudong", n, [PY, HERE + "/chuoi.py", "ap_kiemchung.py", str(n), "--", "kiem_tu_dong.py", str(n)],
                 "%s/tudong_%d.out" % (DC, n))
         if mo and n in san and ("dung", n) not in chay and so("dung") < dung_max:
-            bat("dung", n, ["sh", "-c", "%s %s/ap_kiemchung.py %d && %s %s/dung.py %d" % (PY, HERE, n, PY, HERE, n)],
+            bat("dung", n, [PY, HERE + "/khoa_chay.py", "nang", "--", PY, HERE + "/chuoi.py", "ap_kiemchung.py", str(n), "--", "dung.py", str(n)],
                 "%s/dung_%d.out" % (DC, n))
     if all(done("dung", n) or done("dung_loi", n) for n in CLIPS) and not chay:
         say("=== HET ==="); break

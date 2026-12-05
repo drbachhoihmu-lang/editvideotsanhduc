@@ -37,8 +37,8 @@ NG_SCALE = ("scale=1920:1080:force_original_aspect_ratio=increase:flags=lanczos,
 
 
 def is_landscape(src):
-    wh = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
-                         "-of", "csv=p=0", src], capture_output=True, text=True).stdout.strip().split(",")
+    wh = (subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                         "-of", "csv=p=0", src], capture_output=True, text=True).stdout.split() or [""])[0].split(",")
     return int(wh[0]) > 1.2 * int(wh[1])
 
 
