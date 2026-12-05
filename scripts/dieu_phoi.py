@@ -14,7 +14,7 @@ Ghi: kiemtra/dp/dieu_phoi.log (nhật ký), kiemtra/dp/trang_thai.json (ứng d�
      kiemtra/dc/pid_dieu_phoi.txt. Một video AI làm hỏng 2 lần → kiemtra/dp/bt_hong_N.txt / xl_hong_N.txt (bỏ qua video đó).
 Dùng: python dieu_phoi.py <thư mục lô (…/lo)>
 """
-import json, os, re, subprocess, sys, time
+import contextlib, json, os, re, subprocess, sys, time
 
 W = os.path.abspath(sys.argv[1]).replace("\\", "/") if len(sys.argv) > 1 else ""
 if not os.path.exists(W + "/config.json"):
@@ -28,6 +28,8 @@ for d in (DP, DC, W + "/bt"):
     os.makedirs(d, exist_ok=True)
 CD = may.cai_dat()
 TU_MO_KHOA = CD.get("tu_mo_khoa_canh", True)
+MOT_BUOC = CD.get("tung_video", True)   # ô "Chạy từng video một" (người dùng 5/12/2026: "1 bước 1 tập 1 lúc"): máy và AI không chạy chồng nhau
+buoc = lambda: may.giu("buoc") if MOT_BUOC else contextlib.nullcontext()   # cùng khoá "buoc" mà day_chuyen.py giữ cho mỗi bước máy
 co = lambda p: os.path.exists(W + "/" + p)
 doc = lambda p, md=None: json.load(open(W + "/" + p, encoding="utf-8")) if co(p) else md
 clips = sorted(int(k) for k in doc("clips.json", {}))
@@ -87,7 +89,7 @@ def chuan_bi():
     if thieu:
         tt(viec="Cân màu %d video (bước đầu, mỗi video vài phút)" % len(thieu))
         for n in thieu:
-            with may.giu("nang"):                           # nhiều video chạy cùng lúc: mỗi lúc một việc nặng
+            with buoc(), may.giu("nang"):                   # nhiều video chạy cùng lúc: mỗi lúc một việc nặng
                 ma, ra = chay("prep_mau.py", n)
                 if ma:                                      # thử thêm một lần (prep_mau.py tự tạo lại bảng màu nếu bị cụt)
                     ma, ra = chay("prep_mau.py", n)
@@ -114,7 +116,7 @@ def bat_day_chuyen():
 # ------------------------------------------------------------------ 3. AI
 def _ai(*a, **kw):
     """Gọi AI trong khoá chung: nhiều video chạy song song nhưng mỗi lúc chỉ một phiên AI (đỡ hết lượt, đỡ nghẽn máy)."""
-    with may.giu("ai"):
+    with buoc(), may.giu("ai"):                            # bật "Chạy từng video một": chờ bước máy đang chạy xong mới gọi AI
         return nao.chay_vai(*a, **kw)
 
 
@@ -234,7 +236,7 @@ def soat_phu_de(n):
     """Trước khi chữ được gắn vào video: Gemini soát chính tả phụ đề + áp bảng từ mặc định (soat_phu_de.py). Lỗi thì bỏ qua, không chặn dựng."""
     tt(viec="Gemini đang soát chính tả phụ đề video %d" % n, ai="soát chính tả phụ đề video %d" % n)
     try:
-        with may.giu("ai"):
+        with buoc(), may.giu("ai"):
             ma, ra = chay("soat_phu_de.py", n, bat_loi=False)
         ghi("video %d: %s" % (n, re.sub(r"^clip\d+: ", "", ra.strip().split("\n")[-1])[:300] if not ma else "soát phụ đề lỗi (bỏ qua): " + ra[-200:]))
     except Exception as e:                                   # noqa: BLE001

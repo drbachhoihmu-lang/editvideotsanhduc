@@ -10,6 +10,8 @@ config "cho_canh": true (kieu anhduc, nguoi dung 20/11/2026): CA LO chi dung khi
   da ghi vao Kho Than Kinh (gom_canh_thieu.py), nguoi dung tao canh xong moi mo khoa (dong_bo_kho.py --mo-khoa).
 config "mot_viec_nang": true (nguoi dung 18/11/2026, may 100% CPU): lamdep va dung khong chay cung luc — co clip san sang dung
   thi khong bat them lamdep, lamdep dang chay xong moi dung; moi loai toi da 1. (soan va tudong la viec nhe/GPU ngan, van chay xen.)
+cai-dat.json "tung_video" (o "Chay tung video mot", nguoi dung 5/12/2026: "1 buoc 1 tap 1 luc"): moi luc chi MOT buoc — buoc dang chay
+  xong moi bat buoc khac; moi buoc giu khoa chung "buoc" (dieu_phoi.py giu cung khoa nay khi goi AI) nen may va AI khong chay chong nhau.
 Log: kiemtra/dc/day_chuyen.log (dong "XONG clipN: {...}" cua dung.py). Dung: python day_chuyen.py N1-N2 [--lamdep 3 --dung 2]
 """
 import glob, json, os, subprocess, sys, time
@@ -30,9 +32,13 @@ done = lambda k, n: os.path.exists("%s/%s_%d.done" % (DC, k, n))
 mark = lambda k, n: open("%s/%s_%d.done" % (DC, k, n), "w").close()
 chay = {}   # (buoc, n) -> Popen
 CHO_CANH, MOT_VIEC = cfg.C.get("cho_canh", False), cfg.C.get("mot_viec_nang", False)
+MOT_BUOC = may.cai_dat().get("tung_video", True)   # ô "Chạy từng video một": mỗi lúc một bước, máy và AI không chạy chồng nhau
+ranh = lambda: not (MOT_BUOC and chay)               # được bật bước mới không (đang có bước chạy thì chờ)
 da_bao_cho = False
 
 def bat(buoc, n, cmd, out):
+    if MOT_BUOC:                                     # giữ khoá "buoc" suốt bước này; AI của dieu_phoi.py chờ cùng khoá
+        cmd = [PY, HERE + "/khoa_chay.py", "buoc", "--"] + cmd
     chay[(buoc, n)] = subprocess.Popen(cmd, cwd=W, env=env, stdout=open(out, "w", encoding="utf-8"), stderr=subprocess.STDOUT)
     say("%s clip%d bat dau" % (buoc, n))
 
@@ -70,7 +76,7 @@ while True:
     lamdep_max = (0 if so("dung") or (mo and san) else min(LAMDEP, 1)) if MOT_VIEC else LAMDEP
     dung_max = (1 if not so("lamdep") else 0) if MOT_VIEC else DUNG
     for n in CLIPS:
-        if (not done("lamdep", n) and not done("lamdep_loi", n) and ("lamdep", n) not in chay and so("lamdep") < lamdep_max
+        if (ranh() and not done("lamdep", n) and not done("lamdep_loi", n) and ("lamdep", n) not in chay and so("lamdep") < lamdep_max
                 and os.path.exists("%s/prep_mau/clip%d.mp4" % (W, n))):   # lo moi: prep_mau (LUT) lam dan, chay song song
             dst = "%s/prep_dep/clip%d.mp4" % (W, n)
             os.makedirs(W + "/prep_dep", exist_ok=True)   # lo tao tu hang doi (chuan_bi_lo.py) chua co thu muc nay -> beauty.py loi "No such file"
@@ -80,13 +86,13 @@ while True:
                 os.remove(f)   # locon phai ghep lai tu prep_dep moi
             bat("lamdep", n, [PY, HERE + "/khoa_chay.py", "nang", "--", PY, HERE + "/chinh_mau.py", "prep_mau/clip%d.mp4" % n, "prep_dep/clip%d.mp4" % n],   # chỉnh màu TỔNG THỂ (29/11/2026, bỏ dò khuôn mặt) — thông số: tab Chỉnh màu
                 "%s/lamdep_%d.out" % (DC, n))
-        if (not done("soan", n) and not done("soan_loi", n) and ("soan", n) not in chay and so("soan") < 1
+        if (ranh() and not done("soan", n) and not done("soan_loi", n) and ("soan", n) not in chay and so("soan") < 1
                 and os.path.exists("%s/v%d.json" % (W, n))):   # cho nhan giong (transcribe_mlx) xong clip nay
             bat("soan", n, [PY, HERE + "/soan_san.py", str(n)], "%s/soan_%d.out" % (DC, n))
-        if os.path.exists("%s/bt/clip%d.json" % (W, n)) and not done("tudong", n) and not done("tudong_loi", n) and ("tudong", n) not in chay:
+        if ranh() and os.path.exists("%s/bt/clip%d.json" % (W, n)) and not done("tudong", n) and not done("tudong_loi", n) and ("tudong", n) not in chay:
             bat("tudong", n, [PY, HERE + "/chuoi.py", "ap_kiemchung.py", str(n), "--", "kiem_tu_dong.py", str(n)],
                 "%s/tudong_%d.out" % (DC, n))
-        if mo and n in san and ("dung", n) not in chay and so("dung") < dung_max:
+        if ranh() and mo and n in san and ("dung", n) not in chay and so("dung") < dung_max:
             bat("dung", n, [PY, HERE + "/khoa_chay.py", "nang", "--", PY, HERE + "/chuoi.py", "ap_kiemchung.py", str(n), "--", "dung.py", str(n)],
                 "%s/dung_%d.out" % (DC, n))
     if all(done("dung", n) or done("dung_loi", n) for n in CLIPS) and not chay:
