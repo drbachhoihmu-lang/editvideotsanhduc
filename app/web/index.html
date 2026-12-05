@@ -166,6 +166,7 @@ input[type=password]{font:inherit;padding:7px 10px;border:1px solid var(--border
       <div class="card" id="themKhung">
         <div class="them-hang"><button class="btn primary lon" data-act="chon_tep">＋ Thêm video từ máy…</button><span class="muted">hoặc</span>
           <input type="text" id="nguonLink" class="grow" placeholder="Dán link thư mục Google Drive chứa video gốc (hoặc link sheet DANH SÁCH VIDEO oke)" spellcheck="false">
+          <button class="btn" data-act="dan_link" title="Dán link vừa sao chép vào ô">📋 Dán</button>
           <button class="btn" data-act="doc_nguon">Lấy từ Drive</button></div>
         <div id="linkCu"></div>
         <div id="nguonKq"></div>
@@ -836,6 +837,7 @@ document.addEventListener('click', async e => {
   else if (a === 'kho_xoa'){ if (confirm(`Đưa “${d.ten}” vào Thùng rác?\n\nFile này CHỈ CÓ TRÊN MÁY, không tải lại được từ Drive.`)){ const j = await api('/api/kho_xoa', {loai: khoLoai, ten: d.ten}); if (j.ok) taiKho(); } }
   else if (a === 'doc_nguon'){ if (!$('nguonLink').value.trim()) return toast('Dán link thư mục Google Drive vào ô bên cạnh trước.', true);
     el.disabled = true; $('nguonKq').innerHTML = '<p class="muted" style="padding:0 16px 12px">Đang đọc danh sách từ Drive…</p>'; const j = await api('/api/doc_nguon', {link: $('nguonLink').value}); el.disabled = false; nguon = j.ok ? j : null; $('nguonKq').innerHTML = ''; veNguon(); }
+  else if (a === 'dan_link'){ const j = await api('/api/bang_tam'); if (j.ok){ $('nguonLink').value = j.chu; $('nguonLink').focus(); } }   // lấy link từ bộ nhớ tạm, đỡ phải bấm Cmd+V
   else if (a === 'nguon_dong'){ nguon = null; $('nguonKq').innerHTML = ''; }
   else if (a === 'mo_tab') moTab(d.tab);
   else if (a === 'nguon_het' || a === 'nguon_bo') document.querySelectorAll('.ng').forEach(c => { c.checked = a === 'nguon_het'; });

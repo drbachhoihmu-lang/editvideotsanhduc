@@ -1673,6 +1673,21 @@ def api_mo(d):
     return {"ok": True}
 
 
+def api_bang_tam(_d):
+    """Nút "Dán" cạnh ô link Drive: trả chữ đang nằm trong bộ nhớ tạm (Windows đọc qua _bang_tam, macOS qua pbpaste)."""
+    if may.WIN:
+        chu = _bang_tam()
+    else:
+        try:
+            chu = subprocess.run(["pbpaste"], capture_output=True, text=True, timeout=3).stdout[:1000]
+        except (OSError, subprocess.SubprocessError):
+            chu = ""
+    chu = chu.strip()
+    if not chu:
+        return {"ok": False, "msg": "Bộ nhớ tạm đang trống — hãy sao chép link Drive trước."}
+    return {"ok": True, "chu": chu}
+
+
 def api_lam_moi(_d):
     lam_moi_mang(); threading.Thread(target=lam_moi_du, daemon=True).start()
     g = D["google"]
@@ -1680,7 +1695,7 @@ def api_lam_moi(_d):
 
 
 API = {"/api/kho_xoa": api_kho_xoa, "/api/doc_nguon": api_doc_nguon, "/api/mau_luu": api_mau_luu, "/api/am_luu": api_am_luu, "/api/am_nghe": api_am_nghe, "/api/am_lam_lai": api_am_lam_lai, "/api/mau_xem": api_mau_xem, "/api/mau_lam_lai": api_mau_lam_lai, "/api/mau_nhieu": api_mau_nhieu, "/api/mau_bo_hang": api_mau_bo_hang, "/api/link_bo": api_link_bo, "/api/them_hang_doi": api_them_hang_doi, "/api/hang_doi_bo": api_hang_doi_bo, "/api/hang_doi_dung": api_hang_doi_dung, "/api/hang_doi_tiep": api_hang_doi_tiep, "/api/tam_ngung_lo": api_tam_ngung_lo,
-       "/api/mo": api_mo, "/api/lam_moi": api_lam_moi,
+       "/api/mo": api_mo, "/api/lam_moi": api_lam_moi, "/api/bang_tam": api_bang_tam,
        "/api/don_lo": lambda d: chay_nen("don:" + str(d.get("lo")), don_lo_khoa, str(d.get("lo"))) if str(d.get("lo")) in ds_lo() else {"ok": False, "msg": "Không có video này."},
        "/api/don_nhom": lambda d: chay_nen("don_nhom", don_nhom, [t for t in d["los"] if t in ds_lo()]) if isinstance(d.get("los"), list) and d["los"] else {"ok": False, "msg": "Không có lô nào để dọn."},
        "/api/dong_bo_kho": lambda d: chay_nen("dong_bo_kho", chay_script, [may.PY, S + "/dong_bo_kho.py"]),
