@@ -467,7 +467,7 @@ function veAI(){
       ${S.viec['dn:' + a.ten] && S.viec['dn:' + a.ten].log.length ? `<div class="muted">${esc(S.viec['dn:' + a.ten].log.filter(l => !l.startsWith('Đang hỏi thử')).slice(-1)[0] || '')}</div>` : ''}
       <div class="row" style="margin-top:auto"><button class="btn sm primary" data-act="ai_kiem_tra" data-ten="${a.ten}" ${!a.co || dangKiem(a.ten) ? 'disabled' : ''}>Kiểm tra kết nối</button>
         <button class="btn sm" data-act="ai_mac_dinh" data-ten="${a.ten}" ${i === 0 && !(A.vai.bien_tap || []).length && !(A.vai.xem_lai || []).length ? 'disabled' : ''} title="Đưa lên đầu thứ tự cho cả biên tập lẫn xem lại">Đặt làm mặc định</button>
-        <span class="spacer"></span><label class="muted"><input type="checkbox" data-ai-bat="${a.ten}" ${a.bat ? 'checked' : ''}> cho dùng</label></div></div>`; });
+        <span class="spacer"></span><label class="muted"><input type="checkbox" data-act="ai_bat" data-ai-bat="${a.ten}" ${a.bat ? 'checked' : ''}> cho dùng</label></div></div>`; });
   const vaiChon = vai => `<select data-vai="${vai}"><option value="">theo thứ tự ưu tiên chung</option>${A.ds.map(a => `<option value="${a.ten}" ${(A.vai[vai] || [])[0] === a.ten ? 'selected' : ''}>${esc(a.nhan)} trước</option>`).join('')}</select>`;
   h += `</div><div class="card"><h3>Tuỳ chỉnh <small>đổi model, khoá, hoặc cho mỗi việc một AI riêng — sửa xong bấm Lưu</small></h3><div class="body"><div class="kv">
       <div>AI biên tập</div><div>${vaiChon('bien_tap')}</div>
@@ -820,6 +820,7 @@ document.addEventListener('click', async e => {
   else if (a === 'mo_dn') api('/api/mo_dn', {ten: d.ten, url: d.url});
   else if (a === 'ai_mac_dinh'){ dangGo = false; api('/api/ai_luu', {thu_tu: [d.ten, ...S.ai.thu_tu.filter(t => t !== d.ten)], vai: {bien_tap: [], xem_lai: []}}); }
   else if (a === 'ai_len'){ const t = S.ai.thu_tu.slice(), i = t.indexOf(d.ten); if (i > 0){ [t[i - 1], t[i]] = [t[i], t[i - 1]]; api('/api/ai_luu', {thu_tu: t}); } }
+  else if (a === 'ai_bat') api('/api/ai_luu', {ai: {[d.aiBat]: {bat: el.checked}}});   // lưu ngay: tab tự vẽ lại 2,5 giây/lần nên chờ bấm Lưu thì ô tick bị trả về như cũ
   else if (a === 'ai_luu'){
     const ai = {}; S.ai.ds.forEach(x => { ai[x.ten] = {bat: document.querySelector(`[data-ai-bat="${x.ten}"]`).checked, model: document.querySelector(`[data-ai-model="${x.ten}"]`).value}; });
     if ($('gemKey') && $('gemKey').value.trim()) ai.gemini.api_key = $('gemKey').value.trim();
