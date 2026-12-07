@@ -233,6 +233,13 @@ def tien_trinh_song(pid):
             return False
         ma = ctypes.c_ulong(); ctypes.windll.kernel32.GetExitCodeProcess(h, ctypes.byref(ma)); ctypes.windll.kernel32.CloseHandle(h)
         return ma.value == 259                                # STILL_ACTIVE
+    # macOS (5/12/2026, MVI_4044): bấm Dừng xong tiến trình con của ứng dụng thành "xác" (zombie) chưa được dọn — os.kill vẫn
+    # thấy nó nên bảng báo mãi "đang làm". Là con của mình mà đã thoát thì dọn luôn và coi như đã tắt.
+    try:
+        if os.waitpid(pid, os.WNOHANG)[0] == pid:
+            return False
+    except OSError:                                          # không phải con của tiến trình này: hỏi kiểu thường bên dưới
+        pass
     try:
         os.kill(pid, 0)
         return True
