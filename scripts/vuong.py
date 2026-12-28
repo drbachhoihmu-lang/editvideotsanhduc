@@ -52,6 +52,9 @@ def ve_chu(n, t):
     font = may.phong(st.get("font", "Montserrat Black"))
     nhan = sorted((x.strip().upper() for x in t.get("nhan") or []), key=len, reverse=True)
     im = Image.new("RGBA", (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(im); co_ds = []
+    if cfg.C.get("an_tieu_de", may.cai_dat().get("an_tieu_de", False)):   # 21/12/2026: Cài đặt "Không hiện tiêu đề" -> hai dải để trống
+        p = "%s/final_vuong/chu%d.png" % (cfg.W, n); im.save(p)
+        return p, [0, 0]
     for cau, cy in zip(hai_cau(t), (DAI / 2, S - DAI / 2)):
         co = int(DAI * CHU_MAX)                # mỗi câu tự thu nhỏ cho vừa bề ngang
         while co > 20 and d.textlength(cau, font=ImageFont.truetype(font, co)) > S - 2 * LE:
@@ -69,11 +72,11 @@ def run(n):
     os.makedirs(cfg.W + "/final_vuong", exist_ok=True)
     t = json.load(open("%s/bt/clip%d.json" % (cfg.W, n), encoding="utf-8"))["title"]
     chu, co_ds = ve_chu(n, t)
-    fc = ("[0:v]scale=-2:%d:flags=lanczos,crop=%d:%d,pad=%d:%d:0:%d:color=%s,setsar=1[n];[n][1:v]overlay=0:0:format=auto[v]"
-          % (VH, S, VH, S, S, DAI, NEN.replace("#", "0x")))
+    fc = ("[0:v]scale=-2:%d:flags=lanczos,crop=%d:%d,pad=%d:%d:0:%d:color=%s,setsar=1[n];[n][1:v]overlay=0:0:format=auto,%s[v]"
+          % (VH, S, VH, S, S, DAI, NEN.replace("#", "0x"), cfg.MAU_HD))
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", src, "-i", chu, "-filter_complex", fc, "-map", "[v]", "-map", "0:a",
-                    "-c:v", "libx264", "-preset", "slow", "-crf", "21", "-profile:v", "high", "-pix_fmt", "yuv420p", "-r", "30",
-                    "-c:a", "copy", "-movflags", "+faststart", dst], check=True)
+                    "-c:v", "libx264", "-preset", "slow", "-crf", "21", "-profile:v", "high", "-pix_fmt", "yuv420p", "-r", "30"] + cfg.NHAN_HD +
+                   ["-c:a", "copy", "-movflags", "+faststart", dst], check=True)
     dem = lambda p: int(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets", "-show_entries",
                                         "stream=nb_read_packets", "-of", "csv=p=0", p], capture_output=True, text=True).stdout.strip() or 0)
     a, b = dem(src), dem(dst)

@@ -24,7 +24,8 @@ Công cụ có KHOÁ GPU (xếp hàng, có thể chờ vài phút — cứ chờ
 nhiều tiến trình nạp mô hình cùng lúc làm hết bộ nhớ và treo máy.
 
 ĐỌC TRƯỚC: {HO_SO}/kenh-thac-si-anh-duc.md (mục 2, 3, 6, 9, 5c và các khối "Bài học lô…"), {HO_SO}/authoring.md,
-{KHO_MD} (danh mục cảnh), {NHAC_MD} (danh mục nhạc).
+{NHAC_MD} (danh mục nhạc). KHÔNG mở danh mục cảnh (KHO.md, chi_muc.json, kho_than_kinh_hang.json — hơn 1.000 cảnh, rất tốn;
+người dùng 15/12/2026): bạn chỉ MÔ TẢ cảnh cần, máy lọc 3 cảnh gần nhất trong kho rồi hỏi lại bạn chọn.
 DỮ LIỆU: {LO}/v{N}.json = bản ghi Whisper (segments[] {start,end,text,words[{w,s,e}]}, GIÂY GỐC); {LO}/audio/v{N}.wav = micro 16 kHz mono.
 
 MÁY ĐÃ SOẠN SẴN (scripts/soan_san.py — ĐỌC TRƯỚC, đừng đo/dò lại từ đầu): {LO}/kiemtra/soan_c{N}.txt gồm lời nói theo câu (giây gốc),
@@ -53,7 +54,10 @@ VIỆC PHẢI LÀM (mọi mốc là GIÂY GỐC):
    và "nhan": ["TỪ KHOÁ", ..] — 1–2 cụm từ khoá chính (đúng chữ trong hai câu) sẽ tô màu vàng.
 6. "cta": "thả tim / like / chia sẻ (video)" → {"type":"like","src": đầu chữ "thả/chia","dur":3.5}; "theo dõi / đăng ký kênh" →
    {"type":"follow","src": đầu chữ "theo/đăng","dur":3.0}. "Nhắn tin cho Thạc sĩ Đức" KHÔNG phải like/follow. Không có thì [].
-7. "slots": tối đa 5 cảnh b-roll (thường 4–5; video bài tập / hướng dẫn động tác thì 0–2), MỖI CẢNH CHẠY TRỌN 8 GIÂY (người dùng 05/10/2026: "để nguyên độ dài khoảng 8 giây cho trọn vẹn cảm xúc").
+7. "slots": số cảnh b-roll TÍNH THEO ĐỘ DÀI VIDEO, KHÔNG GIỚI HẠN TRÊN (người dùng 15/12/2026: video dài mà chỉ 5 cảnh là thưa quá) —
+   khoảng 1 cảnh cho mỗi 15–18 giây bản dựng: video ~1 phút 3–4 cảnh, ~2 phút 7–8 cảnh, ~3 phút 10–12 cảnh (video bài tập / hướng dẫn
+   động tác thì 0–2). Chỗ nào lời nói có ý minh họa được thì đặt cảnh, không bỏ trống đoạn dài > 25 s không có cảnh nếu lời ở đó minh họa được.
+   MỖI CẢNH CHẠY TRỌN 8 GIÂY (người dùng 05/10/2026: "để nguyên độ dài khoảng 8 giây cho trọn vẹn cảm xúc"), hai cảnh cách nhau ≥ 6 s.
    Ghi {"src_a": giây gốc bắt đầu, "ly_do": "lời nói trong 8 s đó → cảnh gì hợp", "can": {…}}; công cụ tự tính đúng 8 s trên bản dựng
    và tự khớp mép với cú cắt. Đặt src_a ở ĐẦU một câu/đoạn mô tả (triệu chứng, tình huống, cơ chế, cách làm) mà 8 s sau đó
    không cần nhìn mặt; KHÔNG che câu tiêu đề (bắt đầu sau het_cau_src ≥ 1 s), câu chốt "Thạc sĩ Đức lưu ý…", lời kêu gọi nhắn tin/like.

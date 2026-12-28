@@ -17,6 +17,10 @@ HERE = os.path.dirname(os.path.abspath(__file__)); W = cfg.W; SR = 16000; FR = 3
 import may
 PYMLX = may.PY_WHISPER
 CO_GIONG = -22.0
+# nhịp nghỉ của lô (build.noi_nghi): có "noi" thì chỉ báo chỗ lặng dài hơn hẳn mức đó và đề xuất chừa lại đúng mức đó; không có = mức cũ
+_CUT = cfg.C.get("cut", {}); NOI = float(_CUT.get("noi", 0) or 0)
+LANG_NOI, LANG_KEEP = (NOI + 0.15, float(_CUT.get("max_gap", 0.8)) + 0.1) if NOI else (0.35, 0.45)
+CHUA_D, CHUA_H = (NOI * 0.6, NOI * 0.4) if NOI else (0.12, 0.10)
 
 n = int(sys.argv[1])
 keeps = json.load(open("%s/v%d.meta.json" % (W, n)))["keeps"]
@@ -83,10 +87,10 @@ for k, (a, b) in enumerate(keeps):
         # nguong -27 (khong phai -22): chu yeu cuoi cau ~-25 dB ("cá" lo-0510 clip 2) khong duoc tinh la lang -> de xuat khong cat mat chu
         vl = voiced_last(max(a, b - 1.0), b, -27); vf = voiced_first(a2, min(b2, a2 + 1.0), -27)
         tail = b - vl if vl is not None else 0.0; head = vf - a2 if vf is not None else 0.0
-        if tail + head > 0.35:
+        if tail + head > LANG_NOI:
             de = []
-            if tail > 0.2: de.append([round(vl + 0.12, 3), round(b, 3)])
-            if head > 0.2: de.append([round(a2, 3), round(vf - 0.10, 3)])
+            if tail > CHUA_D + 0.08: de.append([round(vl + CHUA_D, 3), round(b, 3)])
+            if head > CHUA_H + 0.10: de.append([round(a2, 3), round(vf - CHUA_H, 3)])
             flag("canh_bao", "noi_lang", b, "noi keep %d|%d: lang %.2f s (duoi %.2f + dau %.2f)" % (k, k + 1, tail + head, tail, head),
                  de_xuat_drop=[[p, q, "thu lang noi"] for p, q in de if q - p > 0.05])
 # 4. giong trong khoang cat ngoai drop
@@ -123,8 +127,8 @@ for a, b in keeps:
         j = i
         while j < i1 and db[j] <= -30: j += 1
         t0, t1 = i * FR / SR, j * FR / SR
-        if t1 - t0 >= 0.45 and t0 > a + 0.05 and t1 < b - 0.05:
-            pa, pb = round(t0 + 0.12, 3), round(t1 - 0.10, 3)
+        if t1 - t0 >= LANG_KEEP and t0 > a + 0.05 and t1 < b - 0.05:
+            pa, pb = round(t0 + CHUA_D, 3), round(t1 - CHUA_H, 3)
             doi = []
             for w in kept:
                 if w["s"] < pb and w["e"] > pa:
@@ -133,7 +137,7 @@ for a, b in keeps:
                     else:                                          # tieng nam sau -> day s qua doan bo
                         doi.append([w["w"].strip(), w["s"], round(pb + 0.01, 2), round(max(w["e"], pb + 0.08), 2)])
             flag("canh_bao", "lang_trong_keep", t0, "lang %.2f s (%.2f-%.2f, <= -30 dB) trong keep, build khong cat" % (t1 - t0, t0, t1),
-                 de_xuat_drop=[[pa, pb, "thu lang trong keep %.2f -> ~0,22 s" % (t1 - t0)]], **({"de_xuat_doi_nhom": doi} if doi else {}))
+                 de_xuat_drop=[[pa, pb, "thu lang trong keep %.2f -> ~%.2f s" % (t1 - t0, CHUA_D + CHUA_H)]], **({"de_xuat_doi_nhom": doi} if doi else {}))
         i = j
 
 # 6. nghe lai ban dung (v3), so tung chu voi phu de

@@ -59,7 +59,7 @@ if not loi:
             continue
         c = s.get("clip", "")
         if c and cm and c not in cm:
-            loi.append('slot %d: cảnh "%s" không có trong bảng chữ của kho (ghi SỐ cảnh 3 chữ số)' % (i, c))
+            loi.append('slot %d: cảnh "%s" không có trong bảng chữ của kho (ghi đúng SỐ cảnh trong bảng)' % (i, c))
         th = s.get("thieu")
         if th is not None and not (isinstance(th, dict) and all(isinstance(th.get(k), str) and th[k].strip() for k in ("ten", "tu_khoa", "mo_ta"))):
             loi.append('slot %d: "thieu" cần đủ ten, tu_khoa, mo_ta' % i)
@@ -74,8 +74,8 @@ if not loi:
         cat = {}
     if cat and bt["nhac"] and not any(kho_tk.khong_dau(k) == kho_tk.khong_dau(bt["nhac"]) for k in cat):
         loi.append('"nhac": "%s" không có trong kho nhạc — chọn một trong: %s' % (bt["nhac"], " | ".join(cat)))
-    if len(bt["slots"]) > 6:
-        nhac_nho.append("có %d cảnh b-roll (thường tối đa 5)" % len(bt["slots"]))
+    if len(bt["slots"]) > 14:   # 15/12/2026: khong con gioi han 5 canh — so canh theo do dai (~1 canh / 15–18 s)
+        nhac_nho.append("có %d cảnh b-roll — kiểm tra lại có cảnh nào gượng ép không" % len(bt["slots"]))
 if not loi and any(isinstance(s, dict) and s.get("can") for s in bt["slots"]):
     import khop_canh                                       # chọn cảnh mù: máy so mô tả của AI với kho, điền cảnh có sẵn hoặc đánh dấu thiếu
     try:

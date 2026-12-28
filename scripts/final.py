@@ -9,6 +9,16 @@ import os
 import cfg, may
 import kenh_mic
 
+
+def cong(terms):
+    """Nối các số hạng bằng dấu + thành biểu thức cho ffmpeg. ffmpeg (bản 9) báo "Cannot allocate memory" khi quá 100 số hạng
+    nối liền nhau (7/12/2026: MVI_4029 có 104 đoạn giữ -> lỗi dựng) -> trên 20 số hạng thì gom thành từng nhóm trong ngoặc."""
+    terms = list(terms)
+    if len(terms) <= 20:
+        return "+".join(terms)
+    k = (len(terms) + 19) // 20
+    return "+".join("(" + cong(terms[i:i + k]) + ")" for i in range(0, len(terms), k))
+
 W = cfg.W
 KEYED = W + "/prep"
 BROLL = cfg.BROLL
@@ -221,7 +231,7 @@ def zoom_expr(wins, punch=False):
         else:
             terms.append("%.4f*max(0,min(1,min((in/%d-%.3f)/0.8,(%.3f-in/%d)/0.5)))"
                          % (ZOOM_AMT, int(FPS), a, b, int(FPS)))
-    return "+".join(terms)
+    return cong(terms)
 
 
 _LUFS = {}
@@ -340,7 +350,9 @@ def build(n):
             target = min(float(en) - float(st), BR_LEN * MAX_SLOW)
             brolls.append((f, float(st), target, max(1.0, target / BR_LEN)))
 
-    bo = lambda o: cfg.VUONG and o["type"] == "title"     # khung vuông: tiêu đề nằm ở hai dải suốt video (vuong.py)
+    bo = lambda o: (cfg.VUONG or cfg.C.get("an_tieu_de", may.cai_dat().get("an_tieu_de", False))) and o["type"] == "title"   # khung vuông: tiêu đề nằm ở hai dải suốt video (vuong.py);
+    # "an_tieu_de" (người dùng 21/12/2026, ô "Không hiện tiêu đề đầu video" trong Cài đặt): video không hiện khung tiêu đề —
+    # vẫn giữ thẻ trong overlays.json cho ảnh bìa / tên file
     ovs = []
     for i, o in enumerate(overlays, 1):
         f = "%s/c%d_%d.mov" % (OV, n, i)
@@ -397,7 +409,7 @@ def build(n):
 
     sitems, S, H, F, swins = strip_items(n)
     if sitems:
-        en = "+".join("between(t,%.3f,%.3f)" % w for w in swins)
+        en = cong("between(t,%.3f,%.3f)" % w for w in swins)
         p.append("[%s]split=2[sxa][sxb];[sxb]crop=1080:%d:0:0,pad=1080:1920:0:%d:black[sxs];"
                  "[sxa][sxs]overlay=0:0:enable='%s'[sx]" % (cur, 1920 - S, S, en))
         cur = "sx"
@@ -500,7 +512,8 @@ def build(n):
         p.append(("[%d:v]scale={0}:{1}:force_original_aspect_ratio=increase,crop={0}:{1},setsar=1,format=yuv420p[cov];".format(cfg.FW, cfg.FH) +
                   "[vs][cov]overlay=0:0:eof_action=pass:enable='lt(t,%.3f)'[v]") % (idx, COVER_DUR))
 
-    sel = "+".join("between(t,%.3f,%.3f)" % (a, b) for a, b in keeps)
+    p.append("[v]%s[vhd]" % cfg.MAU_HD)                     # chuẩn màu HD: video thật giống ảnh "Xem thử"
+    sel = cong("between(t,%.3f,%.3f)" % (a, b) for a, b in keeps)
     vg, vin = voice_gain(n)
     # asetpts=PTS-STARTPTS: ep moc am thanh ve 0 = dung moc cua ban phien am.
     # Co file ffmpeg giu nguyen offset trong container -> aselect cat lech ca 0.8s.
@@ -555,12 +568,15 @@ def build(n):
     os.makedirs(W + "/final", exist_ok=True)
     dst = "%s/final/clip%d.mp4" % (W, n)
     cmd = (["ffmpeg", "-v", "error"] + inputs +
-           ["-filter_complex", ";".join(p), "-map", "[v]", "-map", "[a]",
+           ["-filter_complex", ";".join(p), "-map", "[vhd]", "-map", "[a]",
             "-c:v", "libx264", "-preset", "slow", "-crf", "16" if cfg.VUONG else "21",   # vuông: bản ngang còn nén thêm một lần ở vuong.py
-            "-profile:v", "high", "-pix_fmt", "yuv420p", "-r", "30",
+            "-profile:v", "high", "-pix_fmt", "yuv420p", "-r", "30"] + cfg.NHAN_HD +
+           ["-map_metadata", "-1", "-metadata", "comment=",   # 19/12/2026: video gốc là bản đã dựng (clip1–9) mang dấu "music_bed" -> music_bed.py tưởng đã ghép nhạc
             "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
             "-y", dst])
-    subprocess.run(cmd, cwd=W, check=True)
+    ma = subprocess.run(cmd, cwd=W).returncode
+    if ma:   # không in lại cả câu lệnh (dài hàng chục nghìn ký tự): nó đẩy dòng lỗi thật của ffmpeg ra khỏi phần app hiển thị
+        sys.exit("LOI ffmpeg khi xuat clip%d (ma %d) — dong loi cua ffmpeg nam ngay phia tren" % (n, ma))
     print("clip%d: %d doan | %d b-roll | %d text | %d anh dai tren | %d lan phong | giong %.1f LUFS (%+.1f dB) | bu offset %.3fs -> %s"
           % (n, nseg, len(brolls), len(ovs), len(sitems), len(zw), vin, vg, aoff, os.path.basename(dst)),
           flush=True)

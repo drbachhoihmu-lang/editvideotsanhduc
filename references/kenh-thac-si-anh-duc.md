@@ -102,7 +102,11 @@ Khi đổi mốc cắt sau khi đã viết overlays/slots: quy đổi giây-ra-c
 Kiểm chứng trước khi dựng (workflow 5 agent, ~8 phút): mép cắt theo năng lượng, mất từ, Whisper nghe lại từng mép,
 phụ đề/thẻ/khe theo trục mới, nhịp so với mẫu — bắt được thẻ tiêu đề đè 0,07 s lên từ sau và mốc drop sát đuôi từ.
 
-**Phương án nhịp người dùng CHỐT (03/10/2026, sau khi xem A/B):** B — giọng thật 1,0, cắt khoảng lặng > 0,45 s,
+**NHỊP HIỆN HÀNH (người dùng chốt 17/12/2026, nghe thử MVI_3487):** mức "Vừa" — giọng thật 1,0, chỉ cắt khoảng lặng > 0,8 s, mỗi chỗ nối
+còn ~0,6 s (config "cut": max_gap 0,80, noi 0,60; build.noi_nghi) → ~4,66 từ/giây, gần giọng gốc 4,46. Thay cho mức 0,45 s dưới đây: mức đó
+làm 32 video ra 5,07 từ/giây, người dùng chê nhanh quá.
+
+**Phương án nhịp cũ (03/10/2026, sau khi xem A/B):** B — giọng thật 1,0, cắt khoảng lặng > 0,45 s,
 pad 0,10/0,16 → 4,3 từ/giây, 2:46 cho 719 từ. Lý do: người 40–70 mất ngủ/lo âu nghe lời tăng tốc kém (phụ âm bị
 nén); giảm 11 % tốc độ nói làm người nghe thấy thấu cảm hơn (Wharton). Bản 1,2 (5,2 từ/giây) bị chê "hơi nhanh".
 Giữ nguyên: không khoảng lặng chết, cắt sát theo mốc Whisper; chỉ khác là KHÔNG tăng tốc và giữ nhịp thở cuối câu.

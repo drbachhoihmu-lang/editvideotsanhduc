@@ -18,15 +18,16 @@ Xử lý từng loại:
 - mep_*_con_tieng: soi ±0,3 s; nếu cắt vào chữ (hay gặp: đuôi mũi "-ng/-n") → doi_drop để mép rơi vào chỗ trũng thật.
 - noi_lang: dùng de_xuat_drop của máy nếu hai mép mới ≤ −27 dB (kiểm), nếu không thì bỏ qua.
 - giong_trong_khoang_cat: nghe khúc "nghe" (v3+v2); ra chữ thật → muốn giữ thì "them" + doi_drop, muốn bỏ thì drop_moi khai báo.
-- lang_trong_keep: lặng thật (≤ −30 dB) ≥ 0,45 s bên trong đoạn giữ — Whisper kéo mốc chữ trùm qua nên build không cắt. Dùng
-  de_xuat_drop (drop_moi) + de_xuat_doi_nhom (thành MỘT nhóm va_tu "doi") nếu mép ≤ −27 dB và không cắt chữ nói nhỏ; nhịp mục tiêu
-  ≥ 5 từ/giây, không nghỉ > 0,45 s.
+- lang_trong_keep: lặng thật (≤ −30 dB) ≥ 0,9 s bên trong đoạn giữ — Whisper kéo mốc chữ trùm qua nên build không cắt. Dùng
+  de_xuat_drop (drop_moi) + de_xuat_doi_nhom (thành MỘT nhóm va_tu "doi") nếu mép ≤ −27 dB và không cắt chữ nói nhỏ.
+- NHỊP NÓI (người dùng 17/12/2026: bản dựng nghe nhanh quá): giữ nhịp thong thả gần như lúc nói thật, mỗi chỗ nghỉ còn khoảng 0,6 s — máy tự
+  lo. KHÔNG thêm drop chỉ để thu ngắn khoảng nghỉ dưới 0,8 s, KHÔNG đặt mục tiêu số từ mỗi giây.
 - to_ngan / dau_tu_tren_lang: dùng de_xuat_doi của máy (giữ thứ tự chữ, không chữ nào < 0,05 s).
 - nghe_khac_phu_de: PHẦN LỚN là Whisper nghe nhầm (thình/tình, mạch/bạch, Thạc sĩ/Thầy xin, câu bịa cuối bài) → bỏ qua. Chỉ sửa khi
   v3 VÀ v2 cùng cho thấy: (a) phụ đề có chữ mà tiếng không có (chữ đã bị cắt / chữ ma) → va_tu "xoa"; (b) tiếng có chữ mà phụ đề
   thiếu ("cái", "thì", "ấy", "đấy ạ"…) → va_tu "them" với mốc đo bằng RMS; (c) lời sai nghĩa rõ ràng → va_tu xoa+them. Chữ "anh" trong
   "cô chú anh chị" là quy ước kênh — giữ.
-Thêm 2 việc nhanh (không có trong file máy): thẻ tiêu đề (overlays.json["{N}"] title: chữ đúng câu mở đầu, tắt khi hết câu) và 4–5 khe
+Thêm 2 việc nhanh (không có trong file máy): thẻ tiêu đề (overlays.json["{N}"] title: chữ đúng câu mở đầu, tắt khi hết câu) và các khe
 Cảnh b-roll CHE ĐOẠN LÀM MẪU (người dùng 30/11/2026): khe nào rơi đúng lúc người nói tự làm / hướng dẫn động tác (lời "như thế này",
 "cô bác đặt tay lên…", "cổ tay này", "hít vào, thở ra"…) → đề xuất BỎ khe đó (ghi vào đề xuất của bạn, nêu lời nói làm bằng chứng).
 b-roll (slots.json["{N}"], giây bản dựng): in lời trong 8 s mỗi khe, MỞ XEM dải khung {LO}/canh/khung/<số>.jpg (cảnh nằm trên Drive; chưa có dải khung thì
@@ -37,8 +38,9 @@ lệch nghĩa rõ → đề xuất đổi clip / dời src_a. Khe có "thieu" tr
 GHI ĐỀ XUẤT (phần mềm áp tự động bằng scripts/ap_kiemchung.py; mốc theo v{N}.json HIỆN TẠI; chỉ ghi phương án bạn KHUYÊN):
 - kiemtra/mep_c{N}_dexuat.json: {"drop_moi": [[a,b,"lý do"]], "doi_drop": [[a_cũ,b_cũ,a_mới,b_mới,"lý do"]], "bo_drop": [[a,b]],
   "va_tu": [{"muc":"A"|"B","ten":"..","xoa":[..],"them":[..],"doi":[..],"ly_do":".."}]}
-- kiemtra/phude_c{N}_dexuat_khe.json (chỉ khi cần): {"doi": [{"stt": i, "src_a"?: .., "clip"?: "057", "ly_do"}], "bo": [i],
-  "them": [{"src_a": .., "clip": "002", "ly_do"}]} (thêm khe khi clip < 4 b-roll và có khoảng ≥ 25 s không b-roll hợp nghĩa)
+- kiemtra/phude_c{N}_dexuat_khe.json (chỉ khi cần): {"doi": [{"stt": i, "src_a"?: .., "can"?: {"ten","tu_khoa","mo_ta"}, "ly_do"}], "bo": [i],
+  "them": [{"src_a": .., "can": {"ten","tu_khoa","mo_ta"}, "ly_do"}]} (thêm khe khi có khoảng ≥ 25 s không b-roll mà lời minh họa được).
+  Cảnh ghi bằng MÔ TẢ "can" như lúc biên tập — máy tự tìm trong kho; KHÔNG mở danh mục kho KHO.md (người dùng 15/12/2026).
 Thử trước trên bản sao: chép config.json, v{N}.json vào kiemtra/xl_c{N}_sim, bt/clip{N}.json vào kiemtra/xl_c{N}_sim/bt/, thêm nhóm,
   {CHAY0} "{LO}/kiemtra/xl_c{N}_sim" va_tu.py {N} --thu      phải không lỗi.
 Nếu chạy ghep_bt/ap_kiemchung trên bản sao: đổi "deliver" trong config bản sao sang thư mục trong bản sao (kẻo ghi đè TITLE-HASHTAG.txt thật).

@@ -22,7 +22,7 @@ for n in [int(a) for a in sys.argv[1:] if a.isdigit()]:
         print("clip%d: đã cộng lần trước, bỏ qua" % n); continue
     for k, manh in m.items():
         if re.fullmatch(r"%d_\d+" % n, k):
-            tk = cm.get(manh[:3], {}).get("ma")
+            tk = cm.get(manh.split("_")[0], {}).get("ma")
             if tk in theo_tk:
                 cong[tk] = cong.get(tk, 0) + 1
     da.append(n)

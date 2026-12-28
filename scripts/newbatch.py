@@ -27,7 +27,8 @@ KIEU = {
         # nhip: nguoi dung chon phuong an B (03/10/2026) cho series "Chua lanh": giong that 1,0, giu nhip tho cuoi cau
         # toi 0,45 s (4,3 tu/giay). Video danh sach kieu "4 loai thit" co the --speed 1.1 va cut max_gap 0.30.
         "speed": 1.00,
-        "cut": {"max_gap": 0.45, "pad_head": 0.10, "pad_tail": 0.16, "edge_head": 0.06, "edge_tail": 0.10,
+        # 17/12/2026 người dùng: bản dựng nghe nhanh quá (5,07 tu/giay, goc 4,46) -> mức "Vừa": chỉ cắt nghỉ > 0,8 s, còn lại 0,6 s (~4,66)
+        "cut": {"max_gap": 0.80, "noi": 0.60, "pad_head": 0.10, "pad_tail": 0.16, "edge_head": 0.06, "edge_tail": 0.10,
                 "edge_reach": 0.9, "min_keep": 0.30},
         # nhac nen: ban da CAT 2 s im dau bai (bai goc mo dau im -> moi noi lap lom 11 dB), muc -1 dB + duck 3
         "music_bed": may.nhac_mac_dinh(),

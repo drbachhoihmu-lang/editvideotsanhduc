@@ -19,7 +19,7 @@ hoặc "đổi drop [a,b] → [a',b']".
 3. Mỗi từ phải nằm trong keep hoặc drop. ĐẾM ÂM TIẾT hai phía mỗi mép (RMS/đỉnh nguyên âm) và nghe riêng phần giữ: chữ phụ đề đang hiện
    mà tiếng đã bị cắt, hoặc cả cụm lệch một âm tiết → "loi" + va_tu. Liệt kê nguyên văn chữ trong từng drop (nghe lại âm gốc) và xác
    nhận đúng là nói lại / ngoài lề / im.
-4. Chỗ nối: lặng > 0,35 s hoặc tiếng hít → canh_bao + drop thu lặng (còn ~0,25 s, mép ≤ −27 dB). Câu lặp ngắn còn sót trong keep → "loi".
+4. Chỗ nối: lặng > 0,8 s hoặc tiếng hít to → canh_bao + drop thu lặng (còn ~0,6 s, mép ≤ −27 dB). Câu lặp ngắn còn sót trong keep → "loi".
 5. Chữ có tiếng mà v{N}.json thiếu (nghe v3+v2 ≥ 2 lượt và có âm tiết RMS) → canh_bao + va_tu "them".
 GHI ĐỀ XUẤT DẠNG MÁY ĐỌC (người điều phối áp tự động bằng scripts/ap_kiemchung.py) vào kiemtra/mep_c{N}_dexuat.json:
 {"drop_moi": [[a, b, "lý do"]], "doi_drop": [[a_cũ, b_cũ, a_mới, b_mới, "lý do"]], "bo_drop": [[a, b]],

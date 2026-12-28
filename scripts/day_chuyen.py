@@ -10,7 +10,7 @@ config "cho_canh": true (kieu anhduc, nguoi dung 20/11/2026): CA LO chi dung khi
   da ghi vao Kho Than Kinh (gom_canh_thieu.py), nguoi dung tao canh xong moi mo khoa (dong_bo_kho.py --mo-khoa).
 config "mot_viec_nang": true (nguoi dung 18/11/2026, may 100% CPU): lamdep va dung khong chay cung luc — co clip san sang dung
   thi khong bat them lamdep, lamdep dang chay xong moi dung; moi loai toi da 1. (soan va tudong la viec nhe/GPU ngan, van chay xen.)
-cai-dat.json "tung_video" (o "Chay tung video mot", nguoi dung 5/12/2026: "1 buoc 1 tap 1 luc"): moi luc chi MOT buoc — buoc dang chay
+chay x1 (cai-dat.json "so_video_cung_luc" = 1; nguoi dung 5/12/2026: "1 buoc 1 tap 1 luc"): moi luc chi MOT buoc — buoc dang chay
   xong moi bat buoc khac; moi buoc giu khoa chung "buoc" (dieu_phoi.py giu cung khoa nay khi goi AI) nen may va AI khong chay chong nhau.
 dung loi "tu ngoai keep+drop" (chu lan vao khoang lang vua cat): tu chay sua_tu_mep.py roi dung lai, toi da 2 lan moi video.
 Log: kiemtra/dc/day_chuyen.log (dong "XONG clipN: {...}" cua dung.py). Dung: python day_chuyen.py N1-N2 [--lamdep 3 --dung 2]
@@ -32,11 +32,11 @@ say = lambda m: log.write(time.strftime("%H:%M:%S ") + m + "\n")
 done = lambda k, n: os.path.exists("%s/%s_%d.done" % (DC, k, n))
 mark = lambda k, n: open("%s/%s_%d.done" % (DC, k, n), "w").close()
 chay = {}   # (buoc, n) -> Popen
+sua_mep = {}   # n -> so lan da tu sua loi "tu ngoai keep+drop"
 CHO_CANH, MOT_VIEC = cfg.C.get("cho_canh", False), cfg.C.get("mot_viec_nang", False)
-MOT_BUOC = may.cai_dat().get("tung_video", True)   # ô "Chạy từng video một": mỗi lúc một bước, máy và AI không chạy chồng nhau
+MOT_BUOC = may.so_cung_luc() == 1   # chạy x1: mỗi lúc một bước, máy và AI không chạy chồng nhau; x2–x4 thì không khoá "buoc" (khoá chung sẽ làm mất chạy song song)
 ranh = lambda: not (MOT_BUOC and chay)               # được bật bước mới không (đang có bước chạy thì chờ)
 da_bao_cho = False
-sua_mep = {}   # n -> số lần đã tự chạy sua_tu_mep.py cho video n
 
 def bat(buoc, n, cmd, out):
     if MOT_BUOC:                                     # giữ khoá "buoc" suốt bước này; AI của dieu_phoi.py chờ cùng khoá
@@ -66,17 +66,13 @@ while True:
             for l in out.split("\n"):
                 if l.startswith(("XONG", "clip%d: ban dung" % n, "clip%d: doi moc" % n)): say("  " + l[:600])
         else:
-            cuoi = out.strip().split("\n")[-1]
-            say("%s clip%d LOI (ma %d): %s" % (buoc, n, p.returncode, cuoi[:300]))
-            if buoc == "dung" and "tu ngoai keep+drop: [" in cuoi and sua_mep.get(n, 0) < 2:
-                # Chữ lấn vào khoảng lặng vừa cắt: tự chạy sua_tu_mep.py (dời chữ vào đoạn giữ) rồi để vòng sau dựng lại,
-                # không đánh dấu lỗi. Tối đa 2 lần mỗi video để không lặp mãi. (6/12/2026: video 23 phải sửa tay)
+            say("%s clip%d LOI (ma %d): %s" % (buoc, n, p.returncode, out.strip().split("\n")[-1][:300]))
+            if buoc == "dung" and "tu ngoai keep+drop: [" in out and sua_mep.get(n, 0) < 2:
+                # 12/12/2026: chu phu de lan vao khoang lang vua cat -> may tu doi moc roi dung lai (toi da 2 lan), khong bat nguoi dung sua tay
                 sua_mep[n] = sua_mep.get(n, 0) + 1
-                say("  " + cuoi)                         # ghi đủ danh sách chữ (dòng trên cắt 300 ký tự) để sua_tu_mep.py đọc
-                r = subprocess.run([PY, HERE + "/sua_tu_mep.py", str(n)], cwd=W, env=env, capture_output=True, text=True)
-                kq = (r.stdout + r.stderr).strip().split("\n")[-1]
-                say("  tu sua chu lan mep (lan %d): %s" % (sua_mep[n], kq[:300]))
-                if r.returncode == 0 and "dời" in kq:
+                r = subprocess.run([PY, HERE + "/sua_tu_mep.py", str(n)], cwd=W, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+                say("  tu sua moc chu lan %d: %s" % (sua_mep[n], ((r.stdout + r.stderr).strip().split("\n") or [""])[-1][:300]))
+                if r.returncode == 0 and "dựng lại" in r.stdout:
                     continue
             mark(buoc + "_loi", n)
     if not os.path.exists(DC + "/luot.ok") and os.path.exists(DC + "/pid_dieu_phoi.txt"):

@@ -62,16 +62,21 @@ if XEM:
 d = gf.drive()
 fid = cu.get("thu_muc")                                     # giao lại: vào đúng thư mục lần trước để đè lên file cũ (giữ link)
 if not fid:
-    q = "'%s' in parents and trashed=false and mimeType='%s' and name=%s" % (CHA, gf.THU_MUC, gf.lit(thu_muc))
-    co = d.files().list(q=q, fields="files(id)", pageSize=5, supportsAllDrives=True, includeItemsFromAllDrives=True).execute().get("files", [])
-    fid = co[0]["id"] if co else d.files().create(body={"name": thu_muc, "mimeType": gf.THU_MUC, "parents": [CHA]}, fields="id",
-                                                  supportsAllDrives=True).execute()["id"]   # tự tạo: tên có dấu "/" (tao_thu_muc của Ghép Flow sẽ đổi "/" thành cách)
+    # Tìm / tạo thư mục trong khoá chung: 6/12/2026 giao 10 video cùng lúc, mỗi video tự tạo một thư mục trùng tên "[24vid]23/11/2026".
+    with open(os.path.dirname(os.path.dirname(W)) + "/.giao_drive.lock", "w") as khoa_tm:
+        may.khoa(khoa_tm)
+        q = "'%s' in parents and trashed=false and mimeType='%s' and name=%s" % (CHA, gf.THU_MUC, gf.lit(thu_muc))
+        co = d.files().list(q=q, fields="files(id,createdTime)", orderBy="createdTime", pageSize=50, supportsAllDrives=True, includeItemsFromAllDrives=True).execute().get("files", [])
+        fid = co[0]["id"] if co else d.files().create(body={"name": thu_muc, "mimeType": gf.THU_MUC, "parents": [CHA]}, fields="id",
+                                                      supportsAllDrives=True).execute()["id"]   # tự tạo: tên có dấu "/" (tao_thu_muc của Ghép Flow sẽ đổi "/" thành cách)
+        if not co:
+            time.sleep(3)                                   # chờ Drive kịp liệt kê thư mục mới trước khi nhả khoá cho video kế
 if tep != dich:
     os.replace(tep, dich)
 kq = gf.tai_len(dich, fid, ten)   # quyền xem kế thừa thư mục cha, không tự mở chia sẻ
 link = "https://drive.google.com/file/d/%s/view" % kq["id"]
-ghi_o = lambda vung, gia_tri, kieu: gf.sheets().spreadsheets().values().update(spreadsheetId=SHEET, range="'%s'!%s" % (TAB, vung),
-                                                                              valueInputOption=kieu, body={"values": [gia_tri]}).execute()
+ghi_o = lambda vung, gia_tri, kieu: gf.chay(gf.sheets().spreadsheets().values().update(spreadsheetId=SHEET, range="'%s'!%s" % (TAB, vung),
+                                                                                      valueInputOption=kieu, body={"values": [gia_tri]}))   # chay: tự thử lại khi Google báo quá hạn mức mỗi phút (429)
 with open(os.path.dirname(os.path.dirname(W)) + "/.giao_drive.lock", "w") as khoa:   # hai lần giao sát nhau không được lấy trùng một dòng
     may.khoa(khoa)
     o = doc_sheet(); dong = dong_cua(o, kq["id"])           # đọc lại NGAY trước khi ghi (tải lên mất vài phút, Sheet có thể đã đổi)

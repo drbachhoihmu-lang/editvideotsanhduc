@@ -21,11 +21,12 @@ import may
 
 TEN = {"claude": "Claude", "codex": "GPT (Codex)", "gemini": "Gemini"}
 MAC_DINH = {"thu_tu": ["claude", "codex", "gemini"], "vai": {"bien_tap": [], "xem_lai": []}, "phut_toi_da": 45,
-            "claude": {"bat": True, "lenh": "", "model": ""},
-            "codex": {"bat": True, "lenh": "", "model": "", "hop_cat": "workspace-write"},
-            "gemini": {"bat": True, "lenh": "", "model": "", "api_key": "", "dong_co": "tu_dong"}}
+            "claude": {"bat": True, "lenh": "", "model": "claude-opus-5-5", "effort": "high"},   # 9/12/2026: người dùng chọn Opus 5.5, nỗ lực cao
+            "codex": {"bat": True, "lenh": "", "model": "", "effort": "high", "hop_cat": "workspace-write"},
+            "gemini": {"bat": True, "lenh": "", "model": "", "effort": "high", "api_key": "", "dong_co": "tu_dong"}}
 MODEL_AGY = "gemini-4-neon-high"                             # model ứng dụng chọn cho agy khi ô model để trống (agy không cho biết model mặc định của nó)
 DE_BAI_O_DAY = "\x00DE_BAI"                                  # chỗ đặt đề bài trong dòng lệnh, với CLI nhận đề bài bằng tham số chứ không đọc stdin
+MUC_NO_LUC = ("low", "medium", "high", "xhigh", "max")       # tham số --effort của Claude CLI
 VAI = {"bien_tap": "Biên tập (quyết định cắt, sửa chữ, chọn cảnh, nhạc, tiêu đề)", "xem_lai": "Xem lại sau khi máy kiểm bản cắt"}
 
 
@@ -193,10 +194,13 @@ def _lenh(ten, cd, cwd, tac_tu_=True, tep_tra_loi=None, gio=180):
                   "--add-dir", may.HOME, may.GOC]
         else:
             a += ["--tools", ""]
-        return a + (["--model", m] if m else [])
+        e = cd["claude"].get("effort", "")
+        # model + mức nỗ lực chỉ truyền bằng tham số cho lần gọi này: không sửa cài đặt chung của Claude Code / Claude desktop
+        return a + (["--model", m] if m else []) + (["--effort", e] if e in MUC_NO_LUC else [])
     if ten == "codex":
         m = _model_codex(cd)
-        a = _goi(p) + ["exec", "--skip-git-repo-check", "-C", cwd] + (["-m", m] if m else [])
+        e = cd["codex"].get("effort", "")
+        a = _goi(p) + ["exec", "--skip-git-repo-check", "-C", cwd] + (["-m", m] if m else []) +             (["-c", 'model_reasoning_effort="%s"' % e] if e in MUC_NO_LUC else [])   # chỉ cho lần gọi này, không sửa ~/.codex/config.toml
         if tac_tu_:   # ghi được trong thư mục dữ liệu (lô, bảng chữ kho cảnh, khoá GPU) + có mạng để tải cảnh từ Drive
             hc = cd["codex"].get("hop_cat") or "workspace-write"
             a += ["-s", hc]
@@ -208,7 +212,8 @@ def _lenh(ten, cd, cwd, tac_tu_=True, tep_tra_loi=None, gio=180):
         return a + (["-o", tep_tra_loi] if tep_tra_loi else []) + ["-"]
     if la_agy(p):                                           # Antigravity CLI — cùng kiểu gọi với YouTube Comment Studio
         m = _model_gemini(cd)
-        a = [p, "--output-format", "text", "--print-timeout", "%ds" % max(30, gio - 10)] + (["--model", m] if m else [])
+        e = cd["gemini"].get("effort", "")
+        a = [p, "--output-format", "text", "--print-timeout", "%ds" % max(30, gio - 10)] + (["--model", m] if m else []) +             (["--effort", e] if e in MUC_NO_LUC else [])
         if tac_tu_:   # làm việc trong lô; được đọc thêm thư mục dữ liệu và thư mục bộ công cụ
             a += ["--add-dir", may.HOME, "--add-dir", may.GOC]
         else:
@@ -257,9 +262,12 @@ def _chay(lenh, de_bai, cwd, env, log=None, gio=600, dung=None):
     return (p.returncode if p.returncode is not None else -9), "".join(ra)
 
 
-def hoi(ten, cau, gio=180):
-    """Hỏi một câu (không cho dùng công cụ). → chữ trả lời; lỗi → ném RuntimeError kèm lý do thật của CLI."""
+def hoi(ten, cau, gio=180, effort=None):
+    """Hỏi một câu (không cho dùng công cụ). → chữ trả lời; lỗi → ném RuntimeError kèm lý do thật của CLI.
+    effort: mức nỗ lực riêng cho lần hỏi này (vd "low" khi chọn cảnh — 15/12/2026), không đổi cài đặt."""
     cd = cai_dat()
+    if effort in MUC_NO_LUC and not (ten == "gemini" and la_agy(tim_lenh(ten, cd))):   # agy: model đã kèm mức nỗ lực, truyền thêm thì lỗi
+        cd[ten]["effort"] = effort
     tam = tempfile.mkdtemp(prefix="dsv_ai_")
     try:
         tl = os.path.join(tam, "tra_loi.txt") if ten == "codex" else None

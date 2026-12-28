@@ -75,7 +75,7 @@ if __name__ == "__main__":
         pairs = []
         for c, i in need:
             frag = m["%d_%d" % (c, i)]
-            hits = [f for f in files if frag.lower() in f.lower()]
+            hits = [f for f in files if f.lower().startswith(frag.lower())] or [f for f in files if frag.lower() in f.lower()]   # uu tien dau ten file: ma canh 4 chu so (1182_...) chua ma 3 chu so (182_...)
             if len(hits) != 1:
                 raise SystemExit("manh %r khop %d file: %r" % (frag, len(hits), hits))
             pairs.append(((c, i), hits[0]))

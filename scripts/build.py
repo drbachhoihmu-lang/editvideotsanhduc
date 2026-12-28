@@ -16,13 +16,14 @@ EDGE_HEAD  = 0.08   # chừa thêm trước tiếng đầu tiên (khi phải n�
 EDGE_TAIL  = 0.14   # chừa thêm sau tiếng cuối (khi phải nới)
 EDGE_REACH = 0.9    # tối đa nới ra trước/sau mỗi đoạn
 STRONG_DB  = 18.0   # ngưỡng tiếng nói thật = đỉnh (p95) − STRONG_DB
+NOI        = 0.0    # > 0: nghỉ còn lại ở mỗi chỗ nối (config "cut": {"noi": 0.6}) — xem noi_nghi(); 0 = cách cũ
 EDGE_SAFE  = 0.06   # mép còn tiếng to (> đỉnh − 20 dB) thì lùi thêm chừng này (kiểm chứng 03/10/2026)
 
 
 def _load_params(batch_dir):
     """config.json của lô: "speed" (bắt buộc cùng final.py) và "cut" {max_gap, pad_head, pad_tail, min_keep,
     edge_head, edge_tail, edge_reach} — kiểu Anh Đức đặt chặt hơn (newbatch.py --kieu anhduc)."""
-    global SPEED, PAD_HEAD, PAD_TAIL, MAX_GAP, MIN_KEEP, EDGE_HEAD, EDGE_TAIL, EDGE_REACH
+    global SPEED, PAD_HEAD, PAD_TAIL, MAX_GAP, MIN_KEEP, EDGE_HEAD, EDGE_TAIL, EDGE_REACH, NOI
     cp = os.path.join(batch_dir, "config.json")
     if not os.path.exists(cp):
         return
@@ -32,7 +33,7 @@ def _load_params(batch_dir):
     PAD_HEAD = float(cut.get("pad_head", PAD_HEAD)); PAD_TAIL = float(cut.get("pad_tail", PAD_TAIL))
     MAX_GAP = float(cut.get("max_gap", MAX_GAP)); MIN_KEEP = float(cut.get("min_keep", MIN_KEEP))
     EDGE_HEAD = float(cut.get("edge_head", EDGE_HEAD)); EDGE_TAIL = float(cut.get("edge_tail", EDGE_TAIL))
-    EDGE_REACH = float(cut.get("edge_reach", EDGE_REACH))
+    EDGE_REACH = float(cut.get("edge_reach", EDGE_REACH)); NOI = float(cut.get("noi", NOI))
 
 
 _load_params(os.environ.get("DSV_BATCH") or os.getcwd())   # srt.py/subcheck.py import remap() -> cần đúng SPEED
@@ -197,6 +198,54 @@ def refine_keeps(keeps, wav, duration, drops=()):
     return res, moved, orphans
 
 
+def noi_nghi(keeps, words, wav):
+    """Nhịp nghỉ thong thả (người dùng 17/12/2026: bản dựng nghe nhanh hơn gốc 14 % vì chỗ nghỉ nào cũng còn ~0,26 s).
+    Ở mỗi chỗ nối hai đoạn giữ: giữa hai đoạn chỉ là lặng và nghỉ gốc <= MAX_GAP -> nối liền, giữ nguyên nhịp gốc; còn lại thì nới hai mép ra
+    phần LẶNG THẬT cho tới khi nghỉ còn NOI giây. Không bao giờ nới chạm vào tiếng nói hay chữ đã bỏ (đoạn nói lỗi vẫn mất như cũ).
+    Các drop "thu lặng" của bước xem lại vì vậy không làm nhịp gấp lại được nữa."""
+    if NOI <= 0 or len(keeps) < 2 or not os.path.exists(wav):
+        return keeps
+    import numpy as np
+    db = _energy(wav)[0]
+    nguong = max(-27.0, float(np.percentile(db, 10)) + 6.0)   # -27: chữ cuối câu nói nhỏ vẫn là tiếng (kiem_tu_dong.py)
+    co = db > nguong
+    n = len(co); fi = lambda t: min(n, max(0, int(round(t / HOP))))
+    trong = lambda w: any(a - 0.02 <= w["s"] <= b + 0.02 for a, b in keeps)
+    bo = [w for w in words if not trong(w)]
+    def cum(x, y):                                          # các cụm có tiếng >= 0,06 s trong (x, y)
+        ra, s0 = [], None
+        for i in range(fi(x), fi(y) + 1):
+            v = i < fi(y) and co[i]
+            if v and s0 is None:
+                s0 = i
+            elif not v and s0 is not None:
+                if (i - s0) * HOP >= 0.06:
+                    ra.append((s0 * HOP, i * HOP))
+                s0 = None
+        return ra
+    out = [list(keeps[0])]
+    for c, d in keeps[1:]:
+        a, b = out[-1]
+        t = cum(max(a, b - 1.5), b); h = cum(c, min(d, c + 1.5))
+        duoi = b - t[-1][1] if t else 0.0                   # lặng đang có ở cuối đoạn trước / đầu đoạn sau
+        dau = h[0][0] - c if h else 0.0
+        chan = [(x, y) for x, y in cum(b, c)] + [(w["s"], w["e"]) for w in bo if w["e"] > b and w["s"] < c]
+        if not chan and duoi + dau + (c - b) <= MAX_GAP:
+            out[-1][1] = d; continue
+        can = NOI - duoi - dau
+        if can > 0:
+            cho_d = max(0.0, (min(x for x, _ in chan) - 0.08 if chan else c - 0.04) - b)
+            cho_h = max(0.0, c - (max(y for _, y in chan) + 0.08 if chan else b + 0.04))
+            nd = min(max(0.0, NOI * 0.6 - duoi), can, cho_d)
+            nh = min(can - nd, cho_h)
+            nd += min(can - nd - nh, cho_d - nd)
+            if not chan and nd + nh > c - b - 0.04:
+                out[-1][1] = d; continue
+            out[-1][1] = b + nd; c -= nh
+        out.append([c, d])
+    return [tuple(x) for x in out]
+
+
 def remap(t, keeps):
     """Đổi timestamp gốc -> timestamp trên bản đã cắt VÀ đã tăng tốc."""
     acc = 0.0
@@ -315,6 +364,7 @@ def main(jpath, assout, meta_out):
     # manh < MIN_KEEP khong chua tu nao (do drop cat de lai, chi nen phong) -> bo, tranh 2-3 jump cut trong 0,3 s
     allw = [w for s in d["segments"] for w in s["words"]]
     keeps = [(a, b) for a, b in keeps if b - a >= MIN_KEEP or any(a - 0.02 <= w["s"] <= b + 0.02 for w in allw)]
+    keeps = noi_nghi(keeps, allw, wav)
     # mep ve bien khung 30 fps NGAY TAI DAY: final.py cat hinh + tieng theo moc lam tron (q), con phu de / the / khe tinh theo
     # meta -> neu meta chua lam tron thi phu de lech dan so voi tieng, cong don toi 83 ms (lo 04/10 clip 4).
     keeps = [(round(a * 30) / 30, round(b * 30) / 30) for a, b in keeps]
