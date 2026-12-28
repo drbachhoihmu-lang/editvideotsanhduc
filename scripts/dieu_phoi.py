@@ -147,7 +147,17 @@ def ai_bien_tap(n):
             ghi("video %d: BỎ QUA — AI biên tập không ra kết quả sau 2 lần" % n)
         return
     json.dump(dict(doc("kiemtra/dp/ai_da_lam.json", {}), **{"bt%d" % n: ten}), open(DP + "/ai_da_lam.json", "w"))
+    chon_canh(n)
     gom_canh(n)
+
+
+def chon_canh(n):
+    """15/12/2026: máy lọc 3 cảnh gần nhất trong kho cho mỗi khe, hỏi AI chọn 1 trong 3 hoặc "không cảnh nào hợp" (chon_canh_ai.py)."""
+    tt(viec="AI đang chọn cảnh minh hoạ video %d" % n, ai="chọn cảnh video %d" % n)
+    ma, ra = chay("chon_canh_ai.py", n, bat_loi=False)
+    tt(ai="")
+    dong = [l for l in ra.splitlines() if l.startswith("clip%d:" % n)]
+    ghi("video %d: chọn cảnh: %s" % (n, (dong[-1] if dong else ra[-300:]).replace("\n", " | ")))
 
 
 def gom_canh(n=None):
@@ -254,10 +264,26 @@ def canh_thieu():
     return sum(1 for c in cho.values() if c["tk"] not in ma), len(doc("kiemtra/canh_thieu_chua_ghi.json", []))
 
 
-def mo_khoa():
-    ma, ra = chay("dong_bo_kho.py", "--mo-khoa", bat_loi=False)
-    ghi("mở khoá dựng: " + ra.split("\n")[-1][:300])
+def co_san():
+    """Chế độ “Chỉ dùng cảnh có sẵn” (Cài đặt, 15/12/2026): không chờ tạo cảnh mới — khe thiếu cảnh thì bỏ, cảnh thiếu vẫn ghi lên kho."""
+    return bool(may.cai_dat().get("dung_canh_co_san"))
+
+
+def mo_khoa(tam=False):
+    ma, ra = chay("dong_bo_kho.py", "--mo-khoa", *(["--thieu-van-dung"] if tam else []), bat_loi=False)
+    dong = ra.split("\n")[-1][:300]
+    if dong != mo_khoa.cu:                                 # 9/12/2026: lỗi kho lặp 10 giây một lần suốt 47 phút, ghi 298 dòng giống nhau mà ngoài bảng không thấy gì
+        ghi("mở khoá dựng: " + dong); mo_khoa.cu = dong
+    KHO_LOI = "kho cảnh lỗi, chưa dựng tiếp được — "
+    loi = [x for x in TT.get("loi", []) if not x.startswith(KHO_LOI)]
+    if ma:
+        tt(viec="Kho cảnh lỗi — chưa dựng tiếp được", loi=loi + [KHO_LOI + dong[:160]])   # hiện ô LỖI đỏ ở thanh trên
+    elif loi != TT.get("loi", []):
+        tt(loi=loi)
     return ma == 0
+
+
+mo_khoa.cu = ""
 
 
 # ------------------------------------------------------------------ vòng chính
@@ -308,7 +334,12 @@ def main():
             if co("kiemtra/gom_canh_loi.txt"):              # lần gom cảnh thiếu trước bị lỗi: thử lại, vẫn lỗi thì coi như còn cảnh phải tạo
                 gom_canh(); thieu, chua_ghi = canh_thieu()
                 can_tao = bool(doc("kiemtra/canh_cho.json", {})) or bool(chua_ghi) or co("kiemtra/gom_canh_loi.txt")
-            if not can_tao and TU_MO_KHOA:
+            if co_san():                                   # chế độ dùng cảnh có sẵn: không chờ — khe thiếu cảnh bỏ trống, dựng luôn
+                if not da_bao_cho:
+                    ghi("chế độ dùng cảnh có sẵn: còn %d cảnh thiếu đã ghi vào kho — dựng luôn, đoạn không có cảnh hợp thì bỏ" % (thieu + chua_ghi))
+                    da_bao_cho = True
+                mo_khoa(tam=True)
+            elif not can_tao and TU_MO_KHOA:
                 mo_khoa()                                  # không cần cảnh mới nào: tự dựng tiếp
             else:                                          # có cảnh phải tạo: LUÔN chờ người dùng bấm "Đã tạo xong cảnh" (29/11/2026),
                 if not da_bao_cho:                         # kể cả khi link đã xuất hiện trên Sheet — không tự dựng lúc người dùng còn đang làm cảnh

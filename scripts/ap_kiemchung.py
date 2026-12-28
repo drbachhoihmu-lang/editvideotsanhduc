@@ -50,12 +50,29 @@ for i in sorted(pd_khe.get("bo", []), reverse=True):
 for e in pd_khe.get("doi", []):
     i = e["stt"]
     if 0 < i <= len(bt["slots"]):
-        s = bt["slots"][i - 1]; s.update({k: e[k] for k in ("src_a", "clip") if k in e})
+        s = bt["slots"][i - 1]; s.update({k: e[k] for k in ("src_a", "clip", "can") if k in e})
+        if "can" in e:                                      # 15/12/2026: đổi cảnh bằng mô tả -> máy khớp lại (bỏ kết quả cũ)
+            for k in ("clip", "thieu", "khop", "goi_y", "khop_xong", "ai_chon_xong"):
+                s.pop(k, None)
+            s["clip"] = ""
         s["ly_do"] = "kc phu de: %s" % e.get("ly_do", s.get("ly_do", "")); log.append("doi khe %d -> %s @%.2f" % (i, s["clip"], s["src_a"]))
 for e in pd_khe.get("them", []):   # khe moi {"src_a", "clip", "ly_do"} (lo lo-0510 clip 19: chi 3 b-roll, 33 s khong co)
-    if not any(s["clip"] == e["clip"] and abs(s["src_a"] - e["src_a"]) < 0.05 for s in bt["slots"]):
-        bt["slots"].append({"src_a": e["src_a"], "clip": e["clip"], "ly_do": "kc phu de: %s" % e.get("ly_do", "")})
-        bt["slots"].sort(key=lambda s: s["src_a"]); log.append("them khe %s @%.2f" % (e["clip"], e["src_a"]))
+    if not any(abs(s["src_a"] - e["src_a"]) < 0.05 for s in bt["slots"]):
+        moi = {"src_a": e["src_a"], "clip": e.get("clip", ""), "ly_do": "kc phu de: %s" % e.get("ly_do", "")}
+        if isinstance(e.get("can"), dict):                 # 15/12/2026: thêm khe bằng mô tả -> máy khớp kho
+            moi["can"] = e["can"]
+        bt["slots"].append(moi)
+        bt["slots"].sort(key=lambda s: s["src_a"]); log.append("them khe %s @%.2f" % (moi["clip"] or moi.get("can", {}).get("ten", ""), e["src_a"]))
+if any(isinstance(s.get("can"), dict) and not s.get("khop_xong") for s in bt["slots"]):
+    import khop_canh, may
+    try:
+        khop_canh.khop(bt, in_ra=lambda m: log.append(m.strip()))
+        if may.cai_dat().get("dung_canh_co_san"):          # chế độ dùng cảnh có sẵn: khe thiếu không dùng cảnh tạm
+            for s in bt["slots"]:
+                if s.get("thieu"):
+                    s["clip"] = ""
+    except Exception as ex:                                # noqa: BLE001
+        log.append("chua khop duoc canh moi: %s" % str(ex)[:150])
 
 # 3. va_tu: tung nhom, thu truoc
 def thu():

@@ -58,3 +58,8 @@ def save(**kw):
     """Ghi them vao config.json (vi du mau key do duoc)."""
     C.update(kw)
     json.dump(C, open(_P, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+# CHUẨN MÀU HD của file xuất (17/12/2026): các bước ghép hình của ffmpeg ra điểm ảnh kiểu bt601, máy phát nào bỏ qua nhãn thì đọc video HD theo
+# bt709 -> da và nền ngả vàng so với ảnh "Xem thử". Đổi thật điểm ảnh sang bt709 rồi ghi đủ nhãn. MAU_HD = đoạn lọc cuối, NHAN_HD = tham số xuất.
+MAU_HD = "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=yuv420p,setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709"
+NHAN_HD = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]

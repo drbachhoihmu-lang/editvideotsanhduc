@@ -29,6 +29,7 @@ say = lambda m: log.write(time.strftime("%H:%M:%S ") + m + "\n")
 done = lambda k, n: os.path.exists("%s/%s_%d.done" % (DC, k, n))
 mark = lambda k, n: open("%s/%s_%d.done" % (DC, k, n), "w").close()
 chay = {}   # (buoc, n) -> Popen
+sua_mep = {}   # n -> so lan da tu sua loi "tu ngoai keep+drop"
 CHO_CANH, MOT_VIEC = cfg.C.get("cho_canh", False), cfg.C.get("mot_viec_nang", False)
 da_bao_cho = False
 
@@ -59,6 +60,13 @@ while True:
                 if l.startswith(("XONG", "clip%d: ban dung" % n, "clip%d: doi moc" % n)): say("  " + l[:600])
         else:
             say("%s clip%d LOI (ma %d): %s" % (buoc, n, p.returncode, out.strip().split("\n")[-1][:300]))
+            if buoc == "dung" and "tu ngoai keep+drop: [" in out and sua_mep.get(n, 0) < 2:
+                # 12/12/2026: chu phu de lan vao khoang lang vua cat -> may tu doi moc roi dung lai (toi da 2 lan), khong bat nguoi dung sua tay
+                sua_mep[n] = sua_mep.get(n, 0) + 1
+                r = subprocess.run([PY, HERE + "/sua_tu_mep.py", str(n)], cwd=W, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+                say("  tu sua moc chu lan %d: %s" % (sua_mep[n], ((r.stdout + r.stderr).strip().split("\n") or [""])[-1][:300]))
+                if r.returncode == 0 and "dựng lại" in r.stdout:
+                    continue
             mark(buoc + "_loi", n)
     if not os.path.exists(DC + "/luot.ok") and os.path.exists(DC + "/pid_dieu_phoi.txt"):
         time.sleep(5); continue                            # chưa tới lượt của video này (luot.py): không bắt đầu việc mới

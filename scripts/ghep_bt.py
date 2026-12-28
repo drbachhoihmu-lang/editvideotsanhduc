@@ -110,7 +110,7 @@ def main(clips):
                 moi = theo_ma.get(cho.get("%d|%s" % (n, kho_tk.khong_dau(s["thieu"]["ten"])), {}).get("tk") or s["thieu"].get("tk"))
                 if moi:
                     clip = moi
-                elif not clip:
+                elif not clip or may.cai_dat().get("dung_canh_co_san"):   # 15/12/2026: chế độ dùng cảnh có sẵn -> không dùng cảnh tạm lệch nghĩa
                     print("  clip%d: khe %.1f cho canh moi '%s' chua co, khong co canh tam -> bo khe" % (n, float(s["src_a"]), s["thieu"]["ten"])); continue
                 else:
                     print("  clip%d: khe %.1f cho canh moi '%s' chua co -> dung canh tam %s" % (n, float(s["src_a"]), s["thieu"]["ten"], clip))
@@ -128,7 +128,7 @@ def main(clips):
         slots[str(n)] = sl
         for k in [k for k in list(m) if k.startswith("%d_" % n)]:
             del m[k]; m["trim"].pop(k, None)
-        # broll_full (nguoi dung 05/10/2026): moi canh chay tron ~8 s tu giay 0 cua clip, 4-5 canh/video, thay vi 15-16 khe
+        # broll_full (nguoi dung 05/10/2026): moi canh chay tron ~8 s tu giay 0 cua clip, so canh theo do dai video (~1 canh / 15-18 s, nguoi dung 15/12/2026; truoc la 4-5 canh/video), thay vi 15-16 khe
         # 2-3 s (do chuyen dong 05/10: giay dau khong tinh, nhieu clip kho co 2-3 canh noi ben trong)
         for i, (frag, (a, b)) in enumerate(zip(mp, sl), 1):
             m["%d_%d" % (n, i)] = frag

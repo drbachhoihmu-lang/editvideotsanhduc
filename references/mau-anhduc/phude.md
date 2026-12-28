@@ -11,9 +11,10 @@ map.json, bt/clip{N}.json. fix.py giữ mốc từng từ khi cụm sửa cùng 
    chữ tô sớm/trễ ≥ 0,1 s, chữ tô trên lặng, cả cụm lệch một âm tiết → đề xuất va_tu "doi" (giữ thứ tự).
 2. Thẻ tiêu đề: t = 0, dur hết đúng câu tiêu đề (tắt cứng, không đè từ sau); mọi chữ trên thẻ có trong lời; like/follow (nếu có) đúng
    chữ "thả/chia/theo/đăng"; xác nhận không bỏ sót lời kêu gọi like/follow.
-3. B-roll (kiểu trọn 8 s): 4–5 cảnh, mỗi cảnh ≈ 8 s, cách nhau ≥ 6 s, không che thẻ tiêu đề/CTA/câu chốt quan trọng. In lời đang nói
+3. B-roll (kiểu trọn 8 s): số cảnh theo độ dài, khoảng 1 cảnh mỗi 15–18 s (không giới hạn trên; người dùng 15/12/2026), mỗi cảnh ≈ 8 s, cách nhau ≥ 6 s, không che thẻ tiêu đề/CTA/câu chốt quan trọng. In lời đang nói
    suốt 8 s của mỗi cảnh và xem dải khung {LO}/canh/khung/<số>.jpg (tải bằng scripts/tai_canh.py nếu chưa có): cảnh nào
-   lệch nghĩa ở bất kỳ đoạn nào trong 8 s → canh_bao + đề xuất clip thay (KHO.md) hoặc dời src_a. Mép khe đã được tự khớp với cú cắt.
+   lệch nghĩa ở bất kỳ đoạn nào trong 8 s → canh_bao + đề xuất cảnh thay bằng MÔ TẢ "can" {ten, tu_khoa, mo_ta} (máy tự tìm trong kho —
+   KHÔNG mở danh mục kho KHO.md, người dùng 15/12/2026) hoặc dời src_a. Mép khe đã được tự khớp với cú cắt.
 4. map.json: khe "{N}_i" có file, trim [0, ~8].
 ĐỀ XUẤT DẠNG MÁY ĐỌC (người điều phối áp tự động bằng scripts/ap_kiemchung.py):
 - kiemtra/phude_c{N}_dexuat_va_tu.json = danh sách nhóm va_tu [{"muc": A bắt buộc / B nên / C tuỳ chọn, "ten", "doi"/"them"/"xoa",

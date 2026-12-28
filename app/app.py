@@ -297,7 +297,8 @@ def lo_info(ten):
         videos.append({"n": int(n), "mvi": mvi, "ma": so, "buoc": buoc, "muc": muc, "loi": loi, "cac_buoc": b, "cot": cot, "dang_kiem": dang("tudong", n),
                        "tieu_de": tieu_de, "dai": (do.get(n) or {}).get("dai_s") or (giao_json.get(n) or {}).get("dai"), "nhac": bt.get("nhac", ""), "canh": canh, "thieu": thieu, "do": do.get(n),
                        "bao_cao": (bt.get("bao_cao") or "")[:1500], "soat": doc_json("%s/kiemtra/soat_phude_c%s.json" % (W, n)), "bia": tep(bia) if co_bia else "",
-                       "xem": tep(os.path.join(final, f_giao or "clip%s.mp4" % n)) if (f_giao or "clip%s.mp4" % n) in ds_final else "",
+                       # thêm giờ sửa file vào địa chỉ: file đổi (sửa màu / dựng lại) thì địa chỉ đổi, trình phát không dùng lại bản cũ
+                       "xem": (tep(os.path.join(final, f_giao or "clip%s.mp4" % n)) + "&t=%d" % os.path.getmtime(os.path.join(final, f_giao or "clip%s.mp4" % n))) if (f_giao or "clip%s.mp4" % n) in ds_final else "",
                        "giao": {"ten": f_giao, "tep": os.path.join(final, f_giao), "link": r[4] if len(r) > 4 else "",
                                 "ngay": r[7] if len(r) > 7 else "", "dong": dong} if f_giao else None})
     het = bool(videos) and all(v["cac_buoc"]["giao"] for v in videos)
@@ -429,7 +430,7 @@ def nhat_ky_chung(los):
 def trang_thai():
     los = ds_lo_info()
     return {"lo": los, "nhat_ky_chung": nhat_ky_chung(los), "canh_can_tao": canh_can_tao(los), "google": D["google"], "cap_nhat": D["luc"], "viec": VIEC, "ai": ai_tom_tat(), "may": cai_dat_may(), "mau": mau_tom_tat(), "am": am_tom_tat(),
-            "hang_doi": hang_doi.doc(HANG_DOI), "hd_tam_dung": os.path.exists(HD_TAM), "link_da_dan": doc_json(LINK_P, []) or [], "link_kho": kho_tk.SHEET_URL, "link_ds": LINK_DS,
+            "hang_doi": hang_doi.doc(HANG_DOI), "hd_tam_dung": os.path.exists(HD_TAM), "hd_cho_bat_dau": os.path.exists(HD_TAM) and open(HD_TAM, encoding="utf-8").read().strip() == HD_CHO, "link_da_dan": doc_json(LINK_P, []) or [], "link_kho": kho_tk.SHEET_URL, "link_ds": LINK_DS,
             "kho_may": {"canh": len(chi_muc()), "nhac": D["du"].get(NHAC, 0), "sfx": D["du"].get(SFX, 0)}}
 
 
@@ -715,8 +716,12 @@ def api_them_hang_doi(d):
     if not n:
         return {"ok": False, "msg": "Không có video mới để thêm."}
     if os.path.exists(HD_TAM):
-        return {"ok": True, "msg": "Đã thêm %d video. Khâu lấy video đang TẠM DỪNG — bấm ▶ Lấy tiếp ở bảng bên dưới." % n}
-    chay_nen("hang_doi", lam_hang_doi)
+        return {"ok": True, "msg": "Đã thêm %d video — chưa chạy. Thêm tiếp link khác nếu cần, đủ rồi thì bấm ▶ Bắt đầu ở bảng bên dưới." % n}
+    if not _hd_dang_chay():
+        # 8/12/2026: thêm xong KHÔNG tự chạy — chờ người dùng dán thêm link / thêm video khác rồi mới bấm ▶ Bắt đầu (nút hd_tiep)
+        open(HD_TAM, "w", encoding="utf-8").write(HD_CHO)
+        return {"ok": True, "msg": "Đã thêm %d video — chưa chạy. Thêm tiếp link khác nếu cần, đủ rồi thì bấm ▶ Bắt đầu ở bảng bên dưới." % n}
+    chay_nen("hang_doi", lam_hang_doi)                     # máy đang lấy video dở: video mới nối vào hàng
     return {"ok": True, "msg": "Đã thêm %d video. Máy đang lấy video và chuyển giọng nói thành chữ%s." % (n, "; xong sẽ tự chạy biên tập" if cai_dat_may()["tu_chay"] else "; xong thì bấm ▶ Chạy ở bảng bên dưới")}
 
 
@@ -730,6 +735,7 @@ def api_hang_doi_bo(d):
 
 
 HD_TAM = os.path.join(LO, "hang_doi_tam_dung.txt")          # có file này = người dùng đang tạm dừng khâu lấy video
+HD_CHO = "cho_bat_dau"                                    # nội dung file trên khi video mới thêm đang chờ người dùng bấm ▶ Bắt đầu (chưa phải tạm dừng giữa chừng)
 _HD = {"p": None, "ngat": False}
 
 
@@ -871,9 +877,12 @@ def api_tam_ngung_lo(d):
 
 def api_chay_lo(d):
     ten, W = _W(d)
+    song = may.tien_trinh_song(may.pid_that(W + "/kiemtra/dc/pid_dieu_phoi.txt"))
     if os.path.exists(W + "/kiemtra/tam_ngung.txt"):
-        return api_tam_ngung_lo({"lo": ten, "tiep": True})
-    if may.tien_trinh_song(may.pid_that(W + "/kiemtra/dc/pid_dieu_phoi.txt")):
+        r = api_tam_ngung_lo({"lo": ten, "tiep": True})
+        if song:
+            return r                                       # tiến trình còn đứng yên → chạy tiếp; đã tắt từ lâu (17/12/2026: 18 video) → bật lại ở dưới
+    if song:
         return {"ok": False, "msg": "Video %s đang chạy rồi." % ten}
     if (sua_mau_tt(W) or {}).get("chay"):
         return {"ok": False, "msg": "Video %s đang được sửa màu — chờ xong (vài phút) rồi bấm lại." % ten}
@@ -886,8 +895,8 @@ def api_chay_lo(d):
         api_thu_lai({"lo": ten})                           # nên máy bỏ qua ngay, người dùng tưởng Chạy không có tác dụng)
     may.dung_cay(may.pid_that(W + "/kiemtra/dc/pid_day_chuyen.txt"))   # dây chuyền cũ còn sót (bộ điều phối đã tắt) → bật lại cho sạch
     with _khoa_chay:
-        dang = luot.dang_lam(tru=ten) if cai_dat_may().get("tung_video", True) else []
-        if dang:                                           # MỖI LÚC MỘT VIDEO: video khác đang làm → chỉ xếp hàng, không bật tiến trình nào
+        dang = luot.dang_lam(tru=ten)
+        if len(dang) >= may.so_cung_luc():                 # đủ số video chạy cùng lúc (Cài đặt x1–x4) → chỉ xếp hàng, không bật tiến trình nào
             luot.xep(ten)
             return {"ok": True, "msg": "Video %s đã xếp hàng — đang làm %s, tới lượt sẽ tự chạy." % (ten, dang[0])}
         luot.bo_xep(ten)
@@ -1114,7 +1123,7 @@ def api_chon_tep(_d):
 # ------------------------------------------------------------------ cài đặt: AI, Google, máy
 def cai_dat_may():
     cd = may.cai_dat()
-    return {"du_lieu": HOME, "thu_muc_giao": may.GIAO, "tu_chay": cd.get("tu_chay", True), "tung_video": cd.get("tung_video", True), "tu_mo_khoa_canh": cd.get("tu_mo_khoa_canh", True),
+    return {"du_lieu": HOME, "thu_muc_giao": may.GIAO, "tu_chay": cd.get("tu_chay", True), "so_video_cung_luc": may.so_cung_luc(), "tu_mo_khoa_canh": cd.get("tu_mo_khoa_canh", True), "dung_canh_co_san": cd.get("dung_canh_co_san", False), "an_tieu_de": cd.get("an_tieu_de", False),
             "nguoi_edit": cd.get("nguoi_edit", "Hải Claude"), "kho_ma": may.GOC,
             "soat_bat": (cd.get("soat_phu_de") or {}).get("bat", True),
             "soat_tu": "; ".join("%s = %s" % kv for kv in ((cd.get("soat_phu_de") or {}).get("tu_mac_dinh", {"Thạc sĩ Đức": "Thạc sĩ Anh Đức"})).items())}
@@ -1122,9 +1131,11 @@ def cai_dat_may():
 
 def api_may_luu(d):
     cd = may.cai_dat()
-    for k in ("tu_chay", "tu_mo_khoa_canh", "tung_video"):
+    for k in ("tu_chay", "tu_mo_khoa_canh", "dung_canh_co_san", "an_tieu_de"):
         if k in d:
             cd[k] = bool(d[k])
+    if str(d.get("so_video_cung_luc") or "") in ("1", "2", "3", "4"):
+        cd["so_video_cung_luc"] = int(d["so_video_cung_luc"])
     if str(d.get("nguoi_edit") or "").strip():
         cd["nguoi_edit"] = str(d["nguoi_edit"]).strip()[:60]
     if "soat_bat" in d or "soat_tu" in d:                  # soát chính tả phụ đề: bật/tắt AI + bảng từ mặc định "sai = đúng; sai = đúng"
@@ -1384,7 +1395,7 @@ def ai_tom_tat():
                 "dang_kiem": sorted(AI_DANG),
                 "ds": [{"ten": t, "nhan": nao.TEN[t], "co": bool(nao.tim_lenh(t, cd)), "lenh": nao.tim_lenh(t, cd), "bat": cd[t].get("bat", True),
                         "agy": t == "gemini" and nao.la_agy(nao.tim_lenh(t, cd)), "models": AI_MODEL.get(t, []),
-                        "model": cd[t].get("model", ""), "model_dung": (nao._model_codex(cd) if t == "codex" else nao._model_gemini(cd) if t == "gemini" else cd[t].get("model", "")),
+                        "model": cd[t].get("model", ""), "effort": cd[t].get("effort", ""), "model_dung": (nao._model_codex(cd) if t == "codex" else nao._model_gemini(cd) if t == "gemini" else cd[t].get("model", "")),
                         "co_khoa": bool(cd[t].get("api_key")) if t == "gemini" else None, "kq": AI_KQ.get(t),
                         "dn": {"url": AI_DN[t]["url"], "da_gui": AI_DN[t]["da_gui"],
                                "con": max(0, int(AI_DN[t]["han"] - time.time())) if AI_DN[t]["han"] else None} if t in AI_DN else None} for t in cd["thu_tu"]]}
@@ -1618,6 +1629,8 @@ def api_ai_luu(d):
                 cd[t]["bat"] = bool(x["bat"])
             if "model" in x:
                 cd[t]["model"] = str(x["model"]).strip()[:80]
+            if x.get("effort") in nao.MUC_NO_LUC + ("",):
+                cd[t]["effort"] = x["effort"]
             if t == "gemini" and x.get("api_key"):          # khoá chỉ lưu trong cai-dat.json trên máy này; để trống = giữ khoá cũ
                 cd[t]["api_key"] = str(x["api_key"]).strip()
             if t == "gemini" and x.get("xoa_khoa"):
@@ -1752,6 +1765,7 @@ class H(BaseHTTPRequestHandler):
             if a > b:
                 return self.gui(416, b"", loai, [("Content-Range", "bytes */%d" % size)])
         self.send_response(206 if m else 200); self.send_header("Content-Type", loai); self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Cache-Control", "no-store")       # 6/12/2026: sửa màu xong bấm Xem vẫn ra bản cũ vì cửa sổ app giữ bản đã xem
         self.send_header("Content-Length", str(b - a + 1))
         if m:
             self.send_header("Content-Range", "bytes %d-%d/%d" % (a, b, size))

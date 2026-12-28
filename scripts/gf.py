@@ -9,7 +9,7 @@ Hai mức:
    tải cảnh, nhạc, video gốc theo link (gdown), liệt kê thư mục Drive công khai. Mọi việc GHI (thêm dòng cảnh thiếu, giao video
    lên Drive, ghi sheet danh sách) báo lỗi rõ "chưa đăng nhập Google".
 """
-import csv, io, json, os, re, sys, urllib.parse, urllib.request, warnings
+import csv, io, json, os, re, sys, time, urllib.parse, urllib.request, warnings
 import may
 
 warnings.filterwarnings("ignore", category=FutureWarning)
@@ -263,15 +263,32 @@ def _doc_cong_khai(sid, vung):
     return hang
 
 
+def chay(yc):
+    """yc.execute() có thử lại: Google giới hạn số lần đọc / ghi Sheet MỖI PHÚT (lỗi 429). 10/12/2026: giao ~30 video cùng lúc
+    (mỗi video còn cộng số lần dùng cảnh) -> 19 video dừng ở bước ghi Sheet dù video đã lên Drive. Gặp 429 / 5xx thì chờ rồi
+    làm lại (tổng tối đa ~5 phút — hạn mức tính theo phút nên chờ là qua)."""
+    import random
+    from googleapiclient.errors import HttpError
+    for lan, cho in enumerate((10, 20, 30, 45, 60, 60, 60, None)):
+        try:
+            return yc.execute()
+        except HttpError as e:
+            ma = getattr(e, "status_code", None) or getattr(getattr(e, "resp", None), "status", 0)
+            if cho is None or int(ma) not in (429, 500, 502, 503):
+                raise
+            print("  (Google báo bận / quá hạn mức %s — chờ %d giây rồi thử lại, lần %d)" % (ma, cho, lan + 1), flush=True)
+            time.sleep(cho + random.uniform(0, 5))
+
+
 def doc_vung(sid, vung):
     if not _creds():
         return _doc_cong_khai(sid, vung)
-    return sheets().spreadsheets().values().get(spreadsheetId=sid, range=vung).execute().get("values", [])
+    return chay(sheets().spreadsheets().values().get(spreadsheetId=sid, range=vung)).get("values", [])
 
 
 def ghi_vung(sid, vung, hang):
     can_dang_nhap("ghi vào Google Sheet")
-    sheets().spreadsheets().values().update(spreadsheetId=sid, range=vung, valueInputOption="RAW", body={"values": hang}).execute()
+    chay(sheets().spreadsheets().values().update(spreadsheetId=sid, range=vung, valueInputOption="RAW", body={"values": hang}))
 
 
 if __name__ == "__main__":

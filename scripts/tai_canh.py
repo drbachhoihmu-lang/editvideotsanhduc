@@ -80,9 +80,9 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] == ["--clip"] and len(a) == 2 and a[1].isdigit():
         m = json.load(open(cfg.W + "/map.json", encoding="utf-8"))
-        ds = sorted({v[:3] for k, v in m.items() if re.fullmatch(r"%s_\d+" % a[1], k)})
+        ds = sorted({v.split("_")[0] for k, v in m.items() if re.fullmatch(r"%s_\d+" % a[1], k)})
     else:
-        ds = [x for x in a if re.fullmatch(r"\d{3}|TK\d+", x)]
+        ds = [x for x in a if re.fullmatch(r"\d{3,4}|TK\d+", x)]
         if not ds or len(ds) != len(a):
             sys.exit(__doc__)
     loi = tai(ds)

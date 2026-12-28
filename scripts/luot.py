@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""LƯỢT CHẠY — mỗi lúc chỉ MỘT video được làm (người dùng 1/12/2026: "chạy từng tập một, chạy xong tập này mới tới tập khác").
+"""LƯỢT CHẠY — mỗi lúc chỉ N video được làm, N = 1–4 chọn trong Cài đặt (cai-dat.json "so_video_cung_luc", 17/12/2026; mặc định 1).
 
 Bộ điều phối của mỗi video (dieu_phoi.py) xin lượt trước khi làm (cân màu, AI biên tập, máy kiểm, xem lại, dựng) và trả lượt khi:
 xong / lỗi / dừng ở bước CHỜ BẠN TẠO CẢNH (lúc đó video kế tiếp được làm). Bấm "Đã tạo xong cảnh" thì video đó xin lượt lại để dựng.
 Thứ tự: video thêm trước làm trước (theo lúc tạo thư mục làm việc). Dây chuyền máy của video (day_chuyen.py) chỉ bắt đầu việc mới khi
 có file <lam-viec>/kiemtra/dc/luot.ok — bộ điều phối tạo file này khi giữ lượt, xoá khi trả lượt.
-Tuỳ chọn: cai-dat.json "tung_video" (ô tick ở mục Cài đặt, mặc định bật). Tắt thì nhiều video cùng chạy như trước (việc nặng và
-AI vẫn lần lượt nhờ khoá "nang" / "ai").
+N video = N chỗ (luot.lock, luot_2.lock…). Việc nặng và AI còn qua khoá "nang" / "ai" (may.so_cho). Ô "tung_video" cũ đã bỏ: tắt nó là
+bật hết cả hàng (17/12/2026: 70 video cùng chạy mà không nhanh hơn).
 Lượt = khoá file (msvcrt / fcntl) nên tiến trình chết là lượt tự nhả. Hàng chờ: <dữ liệu>/.luot/<thứ tự>_<video>.json (pid).
 """
 import json, os, subprocess, time
@@ -76,23 +76,24 @@ def bat(ten):
 
 
 def goi_ke_tiep(tru=None):
-    """Không còn video nào đang làm (trừ `tru` = video sắp thoát) → bật video xếp hàng trước nhất. Trả tên video vừa bật."""
-    mot = may.cai_dat().get("tung_video", True)
-    if mot and dang_lam(tru):
-        return None
-    kq = None
-    for ten in hang_cho():
+    """Còn chỗ (số video đang làm, trừ `tru` = video sắp thoát, < so_cung_luc) → bật các video xếp trước nhất cho đủ. Trả tên các video vừa bật."""
+    dang = dang_lam(tru)
+    if tru is None and dang and all(os.path.exists(_W(t) + "/kiemtra/tam_ngung.txt") for t in dang):
+        return None                                        # người dùng đang TẠM DỪNG hết: không tự gọi thêm (17/12/2026)
+    trong = may.so_cung_luc() - len(dang)
+    kq = []
+    for ten in hang_cho() if trong > 0 else []:
+        if len(kq) >= trong:
+            break
         if ten == tru or not bo_xep(ten):                   # bỏ dấu được = mình giành quyền bật (ứng dụng và bộ điều phối có thể cùng gọi)
             continue
-        bat(ten); kq = ten
-        if mot:
-            break
-    return kq
+        bat(ten); kq.append(ten)
+    return ", ".join(kq) or None
 
 
 class Luot:
     def __init__(self, W, ten):
-        self.W, self.ten, self.f = W, ten, None
+        self.W, self.ten, self.f, self.cho = W, ten, None, 0
         self.ok = W + "/kiemtra/dc/luot.ok"
         try:
             self.thu_tu = os.path.getctime(W + "/clips.json")   # video thêm trước làm trước
@@ -119,18 +120,29 @@ class Luot:
         return ds
 
     def nguoi_giu(self):
-        try:
-            return open(THU_MUC + "/dang_lam.txt", encoding="utf-8").read().strip()
-        except OSError:
-            return ""
+        ds = []
+        for k in range(1, 5):
+            try:
+                ds.append(open("%s/dang_lam_%d.txt" % (THU_MUC, k), encoding="utf-8").read().strip())
+            except OSError:
+                pass
+        return ", ".join(x for x in ds if x)
+
+    def _gianh(self):
+        """Giành một chỗ còn trống trong so_cung_luc() chỗ. → True nếu được."""
+        for k in range(1, may.so_cung_luc() + 1):
+            f = open(THU_MUC + ("/luot.lock" if k == 1 else "/luot_%d.lock" % k), "a")
+            try:
+                may.khoa(f, cho=False)
+            except BlockingIOError:
+                f.close(); continue
+            self.f, self.cho = f, k
+            return True
+        return False
 
     def lay(self, bao=None):
         """Chờ tới lượt (bao(chuỗi) được gọi định kỳ để hiện "đang chờ video X"). Đã giữ lượt thì thôi."""
         if self.f:
-            return
-        if not may.cai_dat().get("tung_video", True):       # Cài đặt: cho nhiều video cùng chạy (như trước 1/12/2026) → không xếp lượt
-            if not os.path.exists(self.ok):
-                open(self.ok, "w").close()
             return
         os.makedirs(THU_MUC, exist_ok=True)
         json.dump({"pid": os.getpid(), "video": self.ten}, open(self.ve, "w", encoding="utf-8"))
@@ -139,13 +151,8 @@ class Luot:
             ds = self._dang_cho()
             dau = ds[0] if ds else os.path.basename(self.ve)
             if dau == os.path.basename(self.ve):
-                f = open(THU_MUC + "/luot.lock", "a")
-                try:
-                    may.khoa(f, cho=False)
-                    self.f = f
+                if self._gianh():
                     break
-                except BlockingIOError:
-                    f.close()
             if bao and time.time() - lan_bao > 20:
                 g = self.nguoi_giu()
                 vi_tri = ds.index(os.path.basename(self.ve)) + 1 if os.path.basename(self.ve) in ds else 1
@@ -156,11 +163,11 @@ class Luot:
             os.remove(self.ve)
         except OSError:
             pass
-        open(THU_MUC + "/dang_lam.txt", "w", encoding="utf-8").write(self.ten)
+        open("%s/dang_lam_%d.txt" % (THU_MUC, self.cho), "w", encoding="utf-8").write(self.ten)
         open(self.ok, "w").close()
 
     def giu(self):
-        """Đang được phép làm? (giữ lượt, hoặc chế độ nhiều video cùng chạy)"""
+        """Đang được phép làm?"""
         return bool(self.f) or os.path.exists(self.ok)
 
     def tha(self):
@@ -170,8 +177,7 @@ class Luot:
         if not self.f:
             return
         try:
-            if self.nguoi_giu() == self.ten:
-                os.remove(THU_MUC + "/dang_lam.txt")
+            os.remove("%s/dang_lam_%d.txt" % (THU_MUC, self.cho))
         except OSError:
             pass
         self.f.close(); self.f = None

@@ -98,13 +98,36 @@ TRONG = "lam-viec"                                          # thư mục làm vi
 DA_GIAO = HOME + "/da-giao"                                 # hồ sơ nhỏ của video đã giao + đã dọn (thư mục video thì vào Thùng rác)
 
 
+def so_cung_luc():
+    """Số video chạy cùng lúc, 1–4 (Cài đặt, 17/12/2026 — thay ô "Chạy từng video một": bỏ tick là 70 video cùng bật)."""
+    try:
+        return min(4, max(1, int(cai_dat().get("so_video_cung_luc", 1))))
+    except (TypeError, ValueError):
+        return 1
+
+
+def so_cho(ten):
+    """Số việc cùng loại được chạy một lúc: "ai" = bằng số video; "nang" (cân màu, dựng) = 1, từ x3 trở lên là 2; loại khác = 1."""
+    n = so_cung_luc()
+    return n if ten == "ai" else (2 if n >= 3 else 1) if ten == "nang" else 1
+
+
 @contextlib.contextmanager
 def giu(ten):
-    """Khoá chung cả máy theo tên (vd "nang" = việc nặng CPU, "ai" = một AI một lúc): nhiều video chạy song song vẫn chỉ
-    một việc loại đó chạy; việc khác chờ. Nhả khi ra khỏi `with`."""
-    f = open("%s/.khoa_%s.lock" % (HOME, ten), "a")
+    """Khoá chung cả máy theo tên (vd "nang" = việc nặng CPU, "ai" = phiên AI): mỗi lúc chỉ so_cho(ten) việc loại đó chạy;
+    việc khác chờ. Đổi số video trong Cài đặt thì việc đang chờ thấy ngay. Nhả khi ra khỏi `with`."""
+    f = None
+    while f is None:
+        for k in range(1, so_cho(ten) + 1):
+            g = open("%s/.khoa_%s%s.lock" % (HOME, ten, "" if k == 1 else "_%d" % k), "a")
+            try:
+                khoa(g, cho=False); f = g
+                break
+            except BlockingIOError:
+                g.close()
+        else:
+            time.sleep(0.5)
     try:
-        khoa(f)
         yield
     finally:
         f.close()

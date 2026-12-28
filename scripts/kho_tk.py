@@ -65,14 +65,14 @@ def theo_ma(cm=None):
 
 def so_moi(tk, da_dung):
     """Số cho một cảnh mới: TK081 trở lên = số TK + 98 (TK200 -> 298); TK001–080 = số trống đầu tiên từ 900.
-    LƯU Ý: các script dùng 3 ký tự đầu tên file làm mã cảnh -> tới TK902 (số 1000) phải mở rộng sang 4 chữ số."""
+    TK802 trở lên = số trống đầu tiên từ 1000 (4 chữ số). Mã cảnh trong tên file = phần trước dấu gạch dưới đầu tiên — KHÔNG cắt 3 ký tự đầu."""
     n = int(tk[2:])
     so = n + 98 if n >= 81 else 900
+    if n >= 81 and so >= 900:
+        so = 1000                            # 9/12/2026: kho lên tới TK982; vùng 900–979 đã thuộc TK001–080 -> từ TK802 dùng số 4 chữ số (1000 trở lên)
     while "%03d" % so in da_dung:
         so += 1
-    if so > 999:
-        raise RuntimeError("Hết số 3 chữ số cho kho cảnh (xem ghi chú so_moi)")
-    return "%03d" % so
+    return "%03d" % so                       # trên 999 thành 4 chữ số
 
 
 def dong_bo(hang):
