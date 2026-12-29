@@ -16,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 S = os.path.join(os.path.dirname(HERE), "scripts")
 sys.path.insert(0, S)
 import may   # noqa: E402 — đặt UTF-8 cho Windows + đường dẫn của máy (phải import trước các module khác của scripts/)
-import gf, hang_doi, kho_tk, luot, nao   # noqa: E402
+import claude_lam, gf, hang_doi, kho_tk, luot, nao   # noqa: E402
 
 HOME = may.HOME
 LO = may.LO                                             # BTD_LO: trỏ sang thư mục lô thử khi kiểm thử
@@ -238,6 +238,7 @@ def lo_info(ten):
     cm, ds = chi_muc(), D["ds"]; theo_ma = kho_tk.theo_ma(cm)
     theo_tieu_de = {kho_tk.khong_dau(r[1]): i for i, r in enumerate(ds, 1) if len(r) > 4 and r[4].strip()}   # video giao trước khi có sheet_hang.json
     giao_json = doc_json(W + "/kiemtra/giao_drive.json", {})
+    cl_ds = claude_lam.doc(W)                              # ô "Claude làm": video nào là bản thô, Claude làm tới đâu
     videos = []
     for n in sorted(clips, key=int):
         mvi = clips[n]; so = hang_doi.ma_nguon(mvi)
@@ -262,7 +263,7 @@ def lo_info(ten):
         if b["giao"]:
             buoc, muc = "Đã giao lên Drive", 8
         elif b["dung"]:
-            buoc, muc = "Dựng xong — chờ giao", 7
+            buoc, muc = {"cho": "Dựng xong — chờ Claude làm", "lay": "Claude đang làm"}.get((cl_ds.get(n) or {}).get("tt"), "Dựng xong — chờ giao"), 7
         elif co(dc + "dung_%s.out" % n) and loi != "dung":
             buoc, muc = "Đang dựng video", 6
         elif loi == "dung":
@@ -294,11 +295,16 @@ def lo_info(ten):
         dong = hang.get(n) or (theo_tieu_de.get(kho_tk.khong_dau(tieu_de)) if f_giao else None)
         r = ds[dong - 1] if dong and dong <= len(ds) else []
         bia = "%s/thumb/clip%s.jpg" % (giao_dir, n); co_bia = "clip%s.jpg" % n in g["thumb"]
+        f_xem = "clip%s.mp4" % n if n in cl_ds else f_giao or "clip%s.mp4" % n   # để Claude làm: nút Xem video đã dựng luôn mở bản thô
+        cl = dict(cl_ds[n]) if n in cl_ds and b["dung"] else None
+        if cl:
+            co_out = cl["tt"] == "xong" and os.path.exists(cl["out"])
+            cl["xem"] = tep(cl["out"]) + "&t=%d" % os.path.getmtime(cl["out"]) if co_out else ""
         videos.append({"n": int(n), "mvi": mvi, "ma": so, "buoc": buoc, "muc": muc, "loi": loi, "cac_buoc": b, "cot": cot, "dang_kiem": dang("tudong", n),
                        "tieu_de": tieu_de, "dai": (do.get(n) or {}).get("dai_s") or (giao_json.get(n) or {}).get("dai"), "nhac": bt.get("nhac", ""), "canh": canh, "thieu": thieu, "do": do.get(n),
                        "bao_cao": (bt.get("bao_cao") or "")[:1500], "soat": doc_json("%s/kiemtra/soat_phude_c%s.json" % (W, n)), "bia": tep(bia) if co_bia else "",
                        # thêm giờ sửa file vào địa chỉ: file đổi (sửa màu / dựng lại) thì địa chỉ đổi, trình phát không dùng lại bản cũ
-                       "xem": (tep(os.path.join(final, f_giao or "clip%s.mp4" % n)) + "&t=%d" % os.path.getmtime(os.path.join(final, f_giao or "clip%s.mp4" % n))) if (f_giao or "clip%s.mp4" % n) in ds_final else "",
+                       "xem": (tep(os.path.join(final, f_xem)) + "&t=%d" % os.path.getmtime(os.path.join(final, f_xem))) if f_xem in ds_final else "", "claude": cl,
                        "giao": {"ten": f_giao, "tep": os.path.join(final, f_giao), "link": r[4] if len(r) > 4 else "",
                                 "ngay": r[7] if len(r) > 7 else "", "dong": dong} if f_giao else None})
     het = bool(videos) and all(v["cac_buoc"]["giao"] for v in videos)
@@ -1084,10 +1090,51 @@ def api_giao(d):
                                     "Mở Cài đặt → Kết nối Google → Đăng nhập Google bằng Gmail của bạn rồi giao lại."}
     da = set(open(W + "/kiemtra/da_giao_drive.txt").read().split()) if os.path.exists(W + "/kiemtra/da_giao_drive.txt") else set()
     ds = [str(n) for n in (d.get("ds") or sorted(int(k) for k in doc_json(W + "/clips.json", {})))
-          if os.path.exists("%s/kiemtra/dc/dung_%s.done" % (W, n)) and str(n) not in da]
+          if os.path.exists("%s/kiemtra/dc/dung_%s.done" % (W, n)) and (str(n) not in da or d.get("giao_lai"))]
+    cl = claude_lam.doc(W)
+    cho_claude = [n for n in ds if n in cl and cl[n]["tt"] != "xong"]
+    ds = [n for n in ds if n not in cho_claude]
+    if cho_claude and not ds:
+        return {"ok": False, "msg": "Video %s để Claude làm: chưa có video của Claude nên không gửi lên Drive." % ten}
     if not ds:
         return {"ok": False, "msg": "Không có video nào dựng xong mà chưa giao."}
     return chay_nen("giao:" + ten, giao_lo, W, thu_muc, ghi_chu, ds)
+
+
+# ------------------------------------------------------------------ ô "Claude làm": Claude (khung chat) lấy bản thô, làm xong báo lại
+def api_claude_ds(_d):
+    """Các video đã dựng bản thô, đang chờ Claude làm (hoặc Claude đang làm dở) + đường dẫn file cần dùng."""
+    ds = []
+    for ten in ds_lo():
+        W = "%s/%s/lam-viec" % (LO, ten); giao_dir = (doc_json(W + "/config.json") or {}).get("deliver", "")
+        for n, x in claude_lam.doc(W).items():
+            if x["tt"] != "xong" and os.path.exists("%s/kiemtra/dc/dung_%s.done" % (W, n)):
+                ds.append({"lo": ten, "n": n, "tt": x["tt"], "luc": x["luc"], "video": "%s/final/clip%s.mp4" % (giao_dir, n), "phu_de": "%s/final/clip%s.srt" % (giao_dir, n),
+                           "moc_canh": claude_lam.tep_moc(giao_dir + "/final", n), "tep_ra": claude_lam.tep_ra(giao_dir, n)})
+    return {"ok": True, "ds": ds, "msg": ""}
+
+
+def api_claude_muc(d):
+    """Claude báo tiến độ một video: hanh = "lay" (đã lấy, đang làm) | "xong" (video mới nằm ở tep_ra) → tự gửi bản đó lên Drive."""
+    ten, W = _W(d)
+    n, hanh, cl = str(d.get("n") or "1"), d.get("hanh"), claude_lam.doc(W)
+    if hanh not in ("lay", "xong"):
+        return {"ok": False, "msg": "hanh phải là lay hoặc xong."}
+    if n not in cl or not os.path.exists("%s/kiemtra/dc/dung_%s.done" % (W, n)):
+        return {"ok": False, "msg": "Video %s chưa dựng xong hoặc không phải video để Claude làm." % ten}
+    if VIEC.get("giao:" + ten, {}).get("dang"):
+        return {"ok": False, "msg": "Đang gửi video %s lên Drive, đợi xong đã." % ten}
+    if hanh == "lay":
+        claude_lam.dat(W, n, "lay")
+        return {"ok": True, "msg": "Đã ghi: Claude đang làm video %s." % ten}
+    if cl[n]["tt"] == "cho":                               # chưa lấy, hoặc vừa dựng lại / sửa màu sau khi Claude lấy
+        return {"ok": False, "msg": "Video %s có bản dựng mới mà Claude chưa lấy — báo lay rồi làm từ bản mới." % ten}
+    ra = claude_lam.tep_ra((doc_json(W + "/config.json") or {}).get("deliver", ""), n)
+    if not os.path.exists(ra):
+        return {"ok": False, "msg": "Không thấy video của Claude ở %s" % ra}
+    claude_lam.dat(W, n, "xong", ra)
+    r = api_giao({"lo": ten, "ds": [n], "giao_lai": True})
+    return {"ok": True, "msg": "Claude đã làm xong video %s. %s" % (ten, "Đang gửi lên Drive." if r["ok"] else "Chưa gửi lên Drive: " + r["msg"])}
 
 
 # ------------------------------------------------------------------ chọn file trên máy
@@ -1123,7 +1170,7 @@ def api_chon_tep(_d):
 # ------------------------------------------------------------------ cài đặt: AI, Google, máy
 def cai_dat_may():
     cd = may.cai_dat()
-    return {"du_lieu": HOME, "thu_muc_giao": may.GIAO, "tu_chay": cd.get("tu_chay", True), "so_video_cung_luc": may.so_cung_luc(), "tu_mo_khoa_canh": cd.get("tu_mo_khoa_canh", True), "dung_canh_co_san": cd.get("dung_canh_co_san", False), "an_tieu_de": cd.get("an_tieu_de", False),
+    return {"du_lieu": HOME, "thu_muc_giao": may.GIAO, "tu_chay": cd.get("tu_chay", True), "so_video_cung_luc": may.so_cung_luc(), "tu_mo_khoa_canh": cd.get("tu_mo_khoa_canh", True), "dung_canh_co_san": cd.get("dung_canh_co_san", False), "an_tieu_de": cd.get("an_tieu_de", False), "claude_lam": cd.get("claude_lam", False),
             "nguoi_edit": cd.get("nguoi_edit", "Hải Claude"), "kho_ma": may.GOC,
             "soat_bat": (cd.get("soat_phu_de") or {}).get("bat", True),
             "soat_tu": "; ".join("%s = %s" % kv for kv in ((cd.get("soat_phu_de") or {}).get("tu_mac_dinh", {"Thạc sĩ Đức": "Thạc sĩ Anh Đức"})).items())}
@@ -1131,7 +1178,7 @@ def cai_dat_may():
 
 def api_may_luu(d):
     cd = may.cai_dat()
-    for k in ("tu_chay", "tu_mo_khoa_canh", "dung_canh_co_san", "an_tieu_de"):
+    for k in ("tu_chay", "tu_mo_khoa_canh", "dung_canh_co_san", "an_tieu_de", "claude_lam"):
         if k in d:
             cd[k] = bool(d[k])
     if str(d.get("so_video_cung_luc") or "") in ("1", "2", "3", "4"):
@@ -1153,6 +1200,9 @@ def api_may_luu(d):
             sp["ten_dung"] = sorted(set(tu.values())) or sp.get("ten_dung") or ["Thạc sĩ Anh Đức"]
         cd["soat_phu_de"] = sp
     may.luu_cai_dat(cd)
+    if "claude_lam" in d:
+        return {"ok": True, "msg": "Claude làm: các video dựng từ bây giờ sẽ không có phụ đề, không có tiếng hiệu ứng và chờ Claude làm xong mới gửi lên Drive." if cd["claude_lam"]
+                else "Trở lại như thường: các video dựng từ bây giờ có đủ phụ đề và tiếng hiệu ứng."}
     return {"ok": True, "msg": "Đã lưu."}
 
 
@@ -1713,7 +1763,7 @@ API = {"/api/kho_xoa": api_kho_xoa, "/api/doc_nguon": api_doc_nguon, "/api/mau_l
        "/api/don_nhom": lambda d: chay_nen("don_nhom", don_nhom, [t for t in d["los"] if t in ds_lo()]) if isinstance(d.get("los"), list) and d["los"] else {"ok": False, "msg": "Không có lô nào để dọn."},
        "/api/dong_bo_kho": lambda d: chay_nen("dong_bo_kho", chay_script, [may.PY, S + "/dong_bo_kho.py"]),
        "/api/dong_bo_nhac": lambda d: chay_nen("dong_bo_nhac", chay_script, [may.PY, S + "/dong_bo_nhac.py"]),
-       "/api/chay_lo": api_chay_lo, "/api/dung_lo": api_dung_lo, "/api/thu_lai": api_thu_lai, "/api/mo_khoa": api_mo_khoa, "/api/canh_dung_san": api_canh_dung_san, "/api/mo_khoa_nhom": api_mo_khoa_nhom, "/api/dung_lai": api_dung_lai, "/api/giao": api_giao,
+       "/api/chay_lo": api_chay_lo, "/api/dung_lo": api_dung_lo, "/api/thu_lai": api_thu_lai, "/api/mo_khoa": api_mo_khoa, "/api/canh_dung_san": api_canh_dung_san, "/api/mo_khoa_nhom": api_mo_khoa_nhom, "/api/dung_lai": api_dung_lai, "/api/giao": api_giao, "/api/claude_ds": api_claude_ds, "/api/claude_muc": api_claude_muc,
        "/api/chon_tep": api_chon_tep, "/api/may_luu": api_may_luu, "/api/ai_luu": api_ai_luu,
        "/api/ai_kiem_tra": lambda d: (chay_nen("ai:tat_ca", ai_kiem_tra_tat_ca) if d.get("ten") == "tat_ca" else
                                       chay_nen("ai:" + str(d.get("ten")), ai_kiem_tra, str(d.get("ten"))) if d.get("ten") in nao.TEN else {"ok": False, "msg": "Không có AI này."}),

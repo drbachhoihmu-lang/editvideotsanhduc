@@ -6,7 +6,7 @@ Nguồn hình là bản ĐÃ tách nền ở bước key.py.
 """
 import json, os, re, subprocess, sys
 import os
-import cfg, may
+import cfg, may, claude_lam
 import kenh_mic
 
 
@@ -72,6 +72,20 @@ def mapped_sfx(overlays, brolls):
     return [e for e in ev if os.path.exists(e[0])]
 BR_LEN = cfg.BR_LEN
 MAX_SLOW = 1.25
+
+
+def ghi_moc(n, overlays, brolls):
+    """Ô "Claude làm": mốc cảnh và thẻ chữ theo giây của video cuối -> kiemtra/moc_canh_cN.json (claude_lam.xuat viết ra file chữ).
+    "đặt tiếng" = đúng chỗ máy vẫn đặt tiếng ở bản thường (sfx_map có độ lệch riêng cho từng loại)."""
+    tre = max(0, -int(AV_DELAY.get(str(n), 0))) / 1000.0     # hình bị kéo chậm lại (tpad) thì cảnh cũng hiện muộn hơn chừng đó
+    lech = lambda loai: (SFX_MAP.get(loai) or [0, 0, 0.0])[2]
+    moc = lambda loai, t, dai: {"bat_dau": round(t + tre, 2), "tieng": round(max(0.0, t + tre + lech(loai)), 2), "het": round(t + tre + dai, 2)}
+    canh = [dict(moc("broll", st, dai), khe=int(re.search(r"_(\d+)\.mp4$", f).group(1)),
+                 kieu="phóng to rồi thu về" if BR_TRANS == "zoomblur" else "trượt ngang") for f, st, dai, _ in brolls]
+    the = [dict(moc(o["type"], float(o["t"]), float(o["dur"])), loai=o["type"], chu=o.get("text", ""),
+                che_phu_de=o["type"] in MUTE_SUB and o.get("mute_sub", True)) for o in overlays]
+    json.dump({"canh": canh, "the": the}, open("%s/kiemtra/moc_canh_c%d.json" % (W, n), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
 
 MUSIC_DB = -19.0          # nhac -15 LUFS -> nen ~-34 LUFS, thap hon giong ~16 dB
 SFX_DB = -12.0
@@ -359,6 +373,9 @@ def build(n):
         if os.path.exists(f) and not bo(o):
             ovs.append((f, float(o["t"]), float(o["dur"]), o["type"]))
     overlays = [o for o in overlays if not bo(o)]         # bỏ luôn tiếng, lần phóng và quãng tắt phụ đề của thẻ đó
+    tho = claude_lam.ban_tho(W, n)                        # ô "Claude làm": không phụ đề, không tiếng hiệu ứng — Claude tự thêm theo mốc
+    if tho:
+        ghi_moc(n, overlays, brolls)
 
     inputs = ["-i", src]
     for s, ln in segs:
@@ -368,7 +385,7 @@ def build(n):
     for f, _, _, _ in ovs:
         inputs += ["-i", f]
     inputs += ["-i", MUSIC]
-    ov_sfx = [m for m, (_, _, _, ty) in enumerate(ovs) if ty not in NO_SFX and ty not in SFX_MAP]
+    ov_sfx = [] if tho else [m for m, (_, _, _, ty) in enumerate(ovs) if ty not in NO_SFX and ty not in SFX_MAP]
     for m in ov_sfx:
         ty = ovs[m][3]
         sf = SFX_PHRASE if ty == "phrase" else SFX_LIST       # the "lower" dung tieng cua the danh sach
@@ -500,12 +517,13 @@ def build(n):
     use_cov = bool(cfg.C.get("cover", True)) and os.path.exists(cov) and not cfg.VUONG
     vout = "vs" if use_cov else "v"
     dly = int(AV_DELAY.get(str(n), 0))
+    gan_sub = "null" if tho else "ass=%s%s" % (ass, may.phong_cho_lo(W))
     if dly < 0:
         # hinh dang di truoc -> keo hinh cham lai bang cach chen frame dau
         p.append("[%s]tpad=start_mode=clone:start_duration=%.3f,"
-                 "ass=%s%s[%s]" % (cur, -dly / 1000.0, ass, may.phong_cho_lo(W), vout))
+                 "%s[%s]" % (cur, -dly / 1000.0, gan_sub, vout))
     else:
-        p.append("[%s]ass=%s%s[%s]" % (cur, ass, may.phong_cho_lo(W), vout))
+        p.append("[%s]%s[%s]" % (cur, gan_sub, vout))
     if use_cov:
         idx = inputs.count("-i")
         inputs += ["-loop", "1", "-framerate", "30", "-t", "%.3f" % COVER_DUR, "-i", cov]
@@ -544,7 +562,7 @@ def build(n):
                  % (si, tr, tr - 0.12, gain, ms, ms, m))
         mixin.append("[s%d]" % m)
     for k, (f, a, e, ss, sf, _, _h) in enumerate(sitems):
-        if not sf or not os.path.exists(sf):
+        if tho or not sf or not os.path.exists(sf):
             continue
         idx = inputs.count("-i")
         inputs += ["-i", sf]
@@ -552,7 +570,7 @@ def build(n):
         p.append("[%d:a]aresample=48000,asetpts=N/SR/TB,volume=%.1fdB,adelay=%d|%d[ss%d]"
                  % (idx, STRIP_SFX_LUFS - file_lufs(sf), ms, ms, k))
         mixin.append("[ss%d]" % k)
-    for k, (sf, at, lufs) in enumerate(mapped_sfx(overlays, brolls)):
+    for k, (sf, at, lufs) in enumerate([] if tho else mapped_sfx(overlays, brolls)):
         idx = inputs.count("-i")
         inputs += ["-i", sf]
         ms = int(max(0.0, at) * 1000)

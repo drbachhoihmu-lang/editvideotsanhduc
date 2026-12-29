@@ -9,9 +9,9 @@ Dùng: DSV_BATCH=<lô> PYGF giao_drive.py N --thu-muc "20/11/2026" --ghi-chu "[1
   --thu-muc = tên thư mục con trên Drive (ngày của thư mục video gốc; chưa có thì tạo)
   --ghi-chu = phần đầu cột Ghi chú; script tự nối " - ngắn" (bản dựng < 3 phút) hoặc " - dài"
 """
-import json, os, re, subprocess, sys, time
+import json, os, re, shutil, subprocess, sys, time
 import may
-import cfg, gf, hang_doi
+import cfg, gf, hang_doi, claude_lam
 
 CHA = "1Vs600Tjjx1dvyVwABxiOsZvTnc_ZFX5D"                  # thư mục "EDIT VIDEO THS ANH ĐỨC AI 2026"
 SHEET, TAB = "13Zd7uRkbGXCXurEIhPvqWInO6fjb0u4Tdi8S5fw46Rs", "THẠC SĨ ANH ĐỨC"
@@ -33,6 +33,12 @@ tieu_de = tieu_de[0].upper() + tieu_de[1:]
 ten = "%s - %s.mp4" % (hang_doi.ma_nguon(mvi), tieu_de)
 tho, dich = "%s/clip%s.mp4" % (FINAL, n), os.path.join(FINAL, ten)
 tep = tho if os.path.exists(tho) else dich               # dựng lại sau khi đã giao: clipN.mp4 mới thay bản đã đổi tên
+ban_claude = claude_lam.ban_tho(W, n)                      # ô "Claude làm": chỉ giao video của Claude, không bao giờ giao bản thô
+if ban_claude:
+    x = claude_lam.doc(W)[n]
+    if x["tt"] != "xong" or not os.path.exists(x["out"]):
+        sys.exit("Video này để Claude làm: chưa có video của Claude nên không gửi lên Drive.")
+    tep = x["out"]
 if not os.path.exists(tep):
     sys.exit("Không thấy %s (chưa dựng xong?)" % tho)
 dai = float(probe("-show_entries", "format=duration", "-of", "csv=p=0", tep))
@@ -71,7 +77,9 @@ if not fid:
                                                       supportsAllDrives=True).execute()["id"]   # tự tạo: tên có dấu "/" (tao_thu_muc của Ghép Flow sẽ đổi "/" thành cách)
         if not co:
             time.sleep(3)                                   # chờ Drive kịp liệt kê thư mục mới trước khi nhả khoá cho video kế
-if tep != dich:
+if ban_claude:
+    shutil.copy(tep, dich)                                  # giữ bản gốc của Claude và bản thô để còn làm lại
+elif tep != dich:
     os.replace(tep, dich)
 kq = gf.tai_len(dich, fid, ten)   # quyền xem kế thừa thư mục cha, không tự mở chia sẻ
 link = "https://drive.google.com/file/d/%s/view" % kq["id"]

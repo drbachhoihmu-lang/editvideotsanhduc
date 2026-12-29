@@ -6,7 +6,7 @@ avdelay, dung lai, do lai) -> clickcheck -> envsync -> soat_cuoi (mat) -> srt ->
 In mot dong tong ket co so do. Dung: python dung.py N [N ...]   (DSV_BATCH = lo)
 """
 import json, os, re, shutil, subprocess, sys, time
-import cfg, may
+import cfg, may, claude_lam
 
 HERE = os.path.dirname(os.path.abspath(__file__)); PY = sys.executable; W = cfg.W
 
@@ -28,6 +28,7 @@ def sh(args, check=True):
 
 def run(n):
     rep = {"clip": n}
+    tho = claude_lam.bat_dau_dung(W, n)                    # ô "Claude làm": bản thô không phụ đề, không tiếng hiệu ứng (final.py tự bỏ)
     if not os.path.exists("%s/prep_dn/clip%d.mp4" % (W, n)):
         out = sh(["locon.py", n]); rep["locon"] = " | ".join(l.strip() for l in out.split("\n") if "kenh micro" in l or "nen:" in l)
     os.makedirs(W + "/prep", exist_ok=True)
@@ -76,6 +77,8 @@ def run(n):
         rep["vuong"] = sh(["vuong.py", n]).split("\n")[-1].split(" -> ")[0]
         src = "%s/final_vuong/clip%d.mp4" % (W, n)
     os.makedirs(cfg.OUT_FINAL, exist_ok=True); shutil.copy(src, "%s/clip%d.mp4" % (cfg.OUT_FINAL, n))
+    if tho:
+        claude_lam.xuat(n); rep["claude_lam"] = True
     dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", src], capture_output=True, text=True).stdout)
     rep["dai_s"] = round(dur, 1)
     rep["giay"] = dict(GIO)

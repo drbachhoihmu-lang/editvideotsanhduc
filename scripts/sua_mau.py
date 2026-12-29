@@ -11,7 +11,7 @@ Bỏ hẳn các bước đo kiểm (avsync, remeasure_dense, clickcheck, envsync
 Tiến độ ghi vào kiemtra/sua_mau.json (ứng dụng đọc). Dùng: DSV_BATCH=<lam-viec> python sua_mau.py N [N ...]
 """
 import json, os, shutil, subprocess, sys, time
-import cfg, may
+import cfg, may, claude_lam
 
 HERE = os.path.dirname(os.path.abspath(__file__)); PY = sys.executable; W = cfg.W
 TT = W + "/kiemtra/sua_mau.json"
@@ -88,6 +88,8 @@ def run(n, i, tong):
     if cfg.VUONG:
         sh(["vuong.py", n]); src = "%s/final_vuong/clip%d.mp4" % (W, n)
     os.makedirs(cfg.OUT_FINAL, exist_ok=True); shutil.copy(src, "%s/clip%d.mp4" % (cfg.OUT_FINAL, n))
+    if claude_lam.ban_tho(W, n):                           # bản thô đổi màu rồi: Claude phải làm lại từ bản mới
+        claude_lam.dat(W, n, "cho"); claude_lam.xuat(n)
     print("XONG sua mau clip%d: %.0f giay" % (n, time.time() - T0), flush=True)
 
 

@@ -24,6 +24,10 @@ Thêm video và theo dõi nằm chung trên **một màn hình "Video"** (màn h
 4. Dựng xong: bấm **▶ Xem** ở cuối hàng để xem ngay trong ứng dụng, rồi **⬆ Giao lên Drive** (cần đăng nhập Google — xem `HUONG-DAN-GOOGLE.md`).
 5. Giao hết rồi mới bấm **🗑 Xoá video đã tải lên Drive** để dọn máy (vào Thùng rác, lấy lại được).
 
+**Để Claude làm phần cuối:** tick ô **Claude làm** cạnh chỗ dán link. Video dựng từ lúc đó không có phụ đề, không có tiếng hiệu ứng và
+không gửi được lên Drive; cạnh video có file `clip1.moc-canh.txt` ghi mốc từng cảnh. Nhắn Claude "làm các video đang chờ Claude";
+Claude làm xong thì bản của Claude tự gửi lên Drive.
+
 Nút **■ Dừng** ngắt video giữa chừng; **▶ Chạy** làm tiếp từ chỗ dở. Video lỗi: xem nhật ký, bấm **↻ Thử lại video lỗi**.
 
 ## Mục Kết nối AI
