@@ -514,7 +514,9 @@ def build(n):
         ass = "v%d.final.ass" % n
         open(W + "/" + ass, "w", encoding="utf-8", newline="").write("\n".join(keep))
     cov = "%s/clip%d.jpg" % (cfg.OUT_THUMB, n)
-    use_cov = bool(cfg.C.get("cover", True)) and os.path.exists(cov) and not cfg.VUONG
+    # Ảnh bìa là khung hình ở cuối câu mở đầu (~giây 2,7): chèn vào 3 khung đầu thì hình + tiêu đề chớp lên rồi nhảy ngược về đầu câu,
+    # người xem thấy như bị lặp (người dùng 30/12/2026, MVI_4106). Mặc định KHÔNG chèn nữa; ảnh vẫn nằm ở giao/thumb để chọn làm bìa lúc đăng.
+    use_cov = bool(cfg.C.get("bia_vao_video", may.cai_dat().get("bia_vao_video", False))) and os.path.exists(cov) and not cfg.VUONG
     vout = "vs" if use_cov else "v"
     dly = int(AV_DELAY.get(str(n), 0))
     gan_sub = "null" if tho else "ass=%s%s" % (ass, may.phong_cho_lo(W))

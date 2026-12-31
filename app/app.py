@@ -7,7 +7,7 @@ Xem video nào đang ở bước nào, thiếu mấy cảnh, cài đặt của l
 
   python app.py            mở server (trình duyệt / kiểm thử)        python app_gui.py   mở cửa sổ riêng (biểu tượng Desktop)
 Dữ liệu đọc thẳng từ thư mục lô (<dữ liệu>/lo/<lô>/lo): config.json, clips.json, bt/, kiemtra/, kiemtra/dc/, kiemtra/dp/.
-Xoá = đưa vào Thùng rác (lấy lại được), không bao giờ xoá hẳn.
+Xoá = đưa vào Thùng rác (lấy lại được); riêng file tạm của Remotion trên ổ C thì xoá hẳn (don_tam).
 """
 import hashlib, json, mimetypes, os, re, shutil, subprocess, sys, tempfile, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -263,7 +263,8 @@ def lo_info(ten):
         if b["giao"]:
             buoc, muc = "Đã giao lên Drive", 8
         elif b["dung"]:
-            buoc, muc = {"cho": "Dựng xong — chờ Claude làm", "lay": "Claude đang làm"}.get((cl_ds.get(n) or {}).get("tt"), "Dựng xong — chờ giao"), 7
+            buoc, muc = "Dựng xong" if n in cl_ds and cl_ds[n]["tt"] != "xong" and claude_lam.ban_moi(giao_dir, n) else \
+                {"cho": "Dựng xong — chờ Claude làm", "lay": "Claude đang làm"}.get((cl_ds.get(n) or {}).get("tt"), "Dựng xong — chờ giao"), 7
         elif co(dc + "dung_%s.out" % n) and loi != "dung":
             buoc, muc = "Đang dựng video", 6
         elif loi == "dung":
@@ -298,8 +299,10 @@ def lo_info(ten):
         f_xem = "clip%s.mp4" % n if n in cl_ds else f_giao or "clip%s.mp4" % n   # để Claude làm: nút Xem video đã dựng luôn mở bản thô
         cl = dict(cl_ds[n]) if n in cl_ds and b["dung"] else None
         if cl:
-            co_out = cl["tt"] == "xong" and os.path.exists(cl["out"])
-            cl["xem"] = tep(cl["out"]) + "&t=%d" % os.path.getmtime(cl["out"]) if co_out else ""
+            # 30/12/2026: có video của Claude là xem được ngay, không đợi báo "xong" (báo "xong" là gửi lên Drive luôn)
+            ra = cl["out"] if cl["tt"] == "xong" else claude_lam.ban_moi(giao_dir, n)
+            cl["xem"] = tep(ra) + "&t=%d" % os.path.getmtime(ra) if ra and os.path.exists(ra) else ""
+            cl["cho_duyet"] = cl["tt"] != "xong" and bool(ra)
         videos.append({"n": int(n), "mvi": mvi, "ma": so, "buoc": buoc, "muc": muc, "loi": loi, "cac_buoc": b, "cot": cot, "dang_kiem": dang("tudong", n),
                        "tieu_de": tieu_de, "dai": (do.get(n) or {}).get("dai_s") or (giao_json.get(n) or {}).get("dai"), "nhac": bt.get("nhac", ""), "canh": canh, "thieu": thieu, "do": do.get(n),
                        "bao_cao": (bt.get("bao_cao") or "")[:1500], "soat": doc_json("%s/kiemtra/soat_phude_c%s.json" % (W, n)), "bia": tep(bia) if co_bia else "",
@@ -557,6 +560,32 @@ def don_lo_khoa(ghi, ten):
         don_lo(ghi, ten)
 
 
+TAM_REMOTION = re.compile(r"^(remotion-v\d[\w.]*-assets|remotion-webpack-bundle-|react-motion-render)")   # tên do Remotion đặt trong thư mục tạm
+
+
+def don_tam(ghi, goc=None, gio=24):
+    """File tạm Remotion để lại trong thư mục tạm của máy (ổ C): xoá HẲN, chỉ thư mục đúng tên của Remotion và không có gì
+    thay đổi trong `gio` giờ qua (không đụng video đang dựng, kể cả của dự án khác). Người dùng chọn ngày 31/12/2026."""
+    goc = goc or tempfile.gettempdir(); han = time.time() - gio * 3600; so = tong = 0
+    for x in list(os.scandir(goc)):
+        if not TAM_REMOTION.match(x.name) or x.is_symlink() or x.is_junction() or not x.is_dir(follow_symlinks=False):
+            continue
+        try:
+            moi, nang = x.stat(follow_symlinks=False).st_mtime, 0
+            for d, cac_d, cac_f in os.walk(x.path):
+                for f in cac_d + cac_f:
+                    st = os.lstat(os.path.join(d, f)); moi = max(moi, st.st_mtime); nang += st.st_size if f in cac_f else 0
+            if moi > han:
+                continue
+            os.rename(x.path, x.path + ".xoa")             # Windows không cho đổi tên khi có file bên trong đang mở → bỏ qua
+            shutil.rmtree(x.path + ".xoa"); so += 1; tong += nang
+        except OSError:
+            continue
+    if so:
+        ghi("Đã xoá %d thư mục tạm dựng hiệu ứng trên ổ C (%.1f GB)." % (so, tong / 1024 ** 3))
+    return so
+
+
 def don_nhom(ghi, ds):
     """Nút ở mục Theo dõi: dọn lần lượt các lô đã giao hết của một thư mục Drive (mỗi lô vẫn qua đủ kiểm tra của don_lo).
     Một lô chưa dọn được không chặn các lô còn lại."""
@@ -567,6 +596,10 @@ def don_nhom(ghi, ds):
             don_lo_khoa(ghi, ten)
         except Exception as e:                            # noqa: BLE001 — ghi lý do rồi làm tiếp lô sau
             ghi("✗ %s" % e); loi += 1
+    try:
+        don_tam(ghi)
+    except OSError as e:                                  # không đọc được thư mục tạm: không tính là lỗi dọn video
+        ghi("Chưa dọn được file tạm trên ổ C: %s" % str(e)[:120])
     if loi:
         raise RuntimeError("%d video chưa dọn được — xem lý do ở trên." % loi)
 
@@ -1207,15 +1240,19 @@ def api_may_luu(d):
 
 
 # ------------------------------------------------------------------ chỉnh màu tổng thể (bước "Chỉnh màu" của dây chuyền — scripts/chinh_mau.py)
-MAU_MAC_DINH = {"bat": True, "sang": 12, "tuong_phan": 8, "suc_song": 20, "nhiet": 0, "trang": 80,   # mức C — người dùng chọn 29/11/2026
-                "mat_bat": False, "mat_hong": 50, "mat_am": 15, "mat_sang": 0}                          # chỉnh riêng da mặt (5/12/2026), tắt sẵn
-KHOANG_MAU = {"sang": (-100, 100), "tuong_phan": (-100, 100), "suc_song": (-100, 100), "nhiet": (-100, 100), "trang": (0, 100),
+MAU_MAC_DINH = {"bat": True, "sang": 4, "tuong_phan": 14, "suc_song": 12, "nhiet": -14, "trang": 70, "vung_toi": 70, "cay": 55,   # "Trắng hồng" — người dùng chọn 30/12/2026
+                "mat_bat": True, "mat_hong": 50, "mat_am": -16, "mat_sang": 8}                            # chỉnh riêng da mặt (5/12/2026)
+KHOANG_MAU = {"sang": (-100, 100), "tuong_phan": (-100, 100), "suc_song": (-100, 100), "nhiet": (-100, 100), "trang": (0, 100), "vung_toi": (0, 100), "cay": (0, 100),
               "mat_hong": (-100, 100), "mat_am": (-100, 100), "mat_sang": (-100, 100)}
 
 
 def _mau_sach(d):
     """Chỉ giữ 4 thông số chỉnh màu tổng thể (+ bật/tắt), kẹp trong khoảng cho phép."""
     kq = dict(MAU_MAC_DINH)
+    if d:                                                    # số lưu từ trước khi có hai thanh mới: coi như 0
+        kq.update(vung_toi=0, cay=0)
+    else:
+        return kq
     for k, (a, b) in KHOANG_MAU.items():
         try:
             kq[k] = int(max(a, min(b, round(float((d or {}).get(k, kq[k]))))))

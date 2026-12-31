@@ -34,7 +34,9 @@ mọi chỗ nghi (khoảng trống có giọng, chữ đệm Whisper bỏ sót, 
 nhóm đó vào "va_tu" (trước các nhóm của bạn). Sau khi dựng, máy còn tự kiểm mép cắt / lặng nối / chữ mất (kiem_tu_dong.py) rồi một lượt
 xem lại → mép drop chỉ cần đặt vào khoảng giữa hai từ (ghep_bt tự kéo về ranh từ), KHÔNG cần đo RMS từng mép. Mục tiêu ~10–15 phút.
 Phần việc của bạn là QUYẾT ĐỊNH: câu nào bỏ, chữ nào sửa, vá lời thật ở chỗ Whisper bịa/bỏ sót (dựa vào kết quả nghe lại đã có; chỉ
-nghe thêm khi còn mâu thuẫn), tiêu đề, b-roll, nhạc, hashtag. Máy CHƯA bắt được: chữ mở câu ngắn ("Và", "Thì", "và") Whisper đặt đè lên lặng ngay sau đuôi chữ trước (lô lo-0510 clip 6:
+nghe thêm khi còn mâu thuẫn), tiêu đề, b-roll, nhạc, hashtag. Mục "MAY DA BAT: NOI LAI BI WHISPER NUOT" trong
+soan_c{N}.txt là câu nói dở rồi nói lại mà bản chữ không ghi: máy TỰ cắt lần đầu và dời chữ lúc nộp, bạn không cần làm gì; chỉ khi chắc
+đó không phải nói lại (người nói cố ý nhấn) thì thêm "giu_noi_lai": [giây đầu của chỗ đó] vào file nộp. Máy CHƯA bắt được: chữ mở câu ngắn ("Và", "Thì", "và") Whisper đặt đè lên lặng ngay sau đuôi chữ trước (lô lo-0510 clip 6:
 69 chỗ) → build không thấy khoảng hở nên giữ lặng 0,45–0,7 s; dời đầu chữ về khung giọng đầu (kèm dời chữ sau nếu chồng). Lưu ý giữ từ lô trước: câu lặp dở ("Và chỉ khi… chỉ khi đó") → giữ lần
 nói TRỌN, cắt ở ranh giới câu; chữ "anh" trong "cô chú anh chị" theo quy ước kênh; từ ma (≤ 0,02 s, nằm trên nền) → xoá qua va_tu.
 

@@ -4,7 +4,7 @@ hiện, nên file phải đủ và đúng dạng ngay từ đầu). Lỗi → in
 Dùng: python nop_bt.py N    (DSV_BATCH = lô)
 """
 import json, os, sys
-import cfg, kho_tk, lam_mau, may
+import cfg, kho_tk, lam_mau, may, noi_lai
 
 W = cfg.W; n = int(sys.argv[1])
 tam, dich = "%s/bt/tmp%d/clip%d.json" % (W, n, n), "%s/bt/clip%d.json" % (W, n)
@@ -25,6 +25,13 @@ if not loi:
     vj = json.load(open("%s/v%d.json" % (W, n), encoding="utf-8"))
     dai = vj.get("duration", 1e9)
     tu_goc = [w for s in vj.get("segments", []) for w in s.get("words", [])]
+    f_nl = "%s/bt/tmp%d/noi_lai.json" % (W, n)             # câu nói lại bị Whisper nuốt (soan_san.py): máy tự cắt lần nói dở
+    try:
+        them = noi_lai.ap(bt, json.load(open(f_nl, encoding="utf-8"))) if os.path.exists(f_nl) else []
+    except (ValueError, TypeError, KeyError, IndexError) as e:
+        them = []; nhac_nho.append("không áp được chỗ nói lại máy bắt (%s)" % e)
+    if them:
+        nhac_nho.append("máy tự cắt %d chỗ nói lại: %s" % (len(them), "; ".join(them)))
     truoc = -1.0
     for d in sorted(bt["drops"], key=lambda d: d[0] if isinstance(d, list) and d and so(d[0]) else 0):
         if not (isinstance(d, list) and len(d) >= 2 and so(d[0]) and so(d[1]) and 0 <= d[0] < d[1] <= dai + 1):

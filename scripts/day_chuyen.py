@@ -47,6 +47,7 @@ def bat(buoc, n, cmd, out):
 def so(buoc): return sum(1 for (k, _) in chay if k == buoc)
 
 say("=== bat dau, clip %s ===" % sys.argv[1])
+day_cu = None
 GH = DC + "/gioi_han.json"   # {"lamdep": x, "dung": y} — doi so luong song song khi dang chay, khong phai khoi dong lai
 while True:
     if os.path.exists(GH):
@@ -60,6 +61,8 @@ while True:
         if p.poll() is None:
             continue
         del chay[(buoc, n)]
+        if buoc == "dung":
+            may.tra_cho_dung(W)
         out = open("%s/%s_%d.out" % (DC, buoc, n), encoding="utf-8", errors="replace").read()
         if p.returncode == 0:
             mark(buoc, n); say("%s clip%d xong" % (buoc, n))
@@ -102,6 +105,12 @@ while True:
             bat("tudong", n, [PY, HERE + "/chuoi.py", "ap_kiemchung.py", str(n), "--", "kiem_tu_dong.py", str(n)],
                 "%s/tudong_%d.out" % (DC, n))
         if ranh() and mo and n in san and ("dung", n) not in chay and so("dung") < dung_max:
+            day = may.xin_cho_dung(W)                       # ổ gần đầy: chưa dựng, 10 giây sau xét lại
+            if day:
+                if day_cu != n:
+                    say("CHO O DIA: " + day); day_cu = n
+                continue
+            day_cu = None
             bat("dung", n, [PY, HERE + "/khoa_chay.py", "nang", "--", PY, HERE + "/chuoi.py", "ap_kiemchung.py", str(n), "--", "dung.py", str(n)],
                 "%s/dung_%d.out" % (DC, n))
     if all(done("dung", n) or done("dung_loi", n) for n in CLIPS) and not chay:

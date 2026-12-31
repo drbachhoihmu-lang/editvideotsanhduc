@@ -358,6 +358,64 @@ def ngung_cay(pid, tiep=False):
     return n
 
 
+def _phieu_cho(W):
+    os.makedirs(HOME + "/.luot/o_dia", exist_ok=True)
+    return "%s/.luot/o_dia/%s.json" % (HOME, os.path.basename(os.path.dirname(os.path.normpath(W))))
+
+
+def _da_xin_cho(W):
+    """Tổng chỗ các video KHÁC đang dựng đã xin (dây chuyền của nó còn sống)."""
+    tong, minh = 0, os.path.basename(_phieu_cho(W))
+    for f in os.listdir(HOME + "/.luot/o_dia"):
+        if f == minh:
+            continue
+        try:
+            x = json.load(open("%s/.luot/o_dia/%s" % (HOME, f), encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if tien_trinh_song(x.get("pid")):
+            tong += int(x.get("can", 0))
+    return tong
+
+
+def xin_cho_dung(W):
+    """Xin chỗ trên ổ cho bước dựng: xét và giữ chỗ trong một khoá, hai video không cùng tính một chỗ trống. → "" = được, hoặc câu báo."""
+    _phieu_cho(W)
+    with open(HOME + "/.luot/o_dia.lock", "a") as f:
+        khoa(f)
+        return o_dia_thieu(W, "dung", giu_cho=True)
+
+
+def tra_cho_dung(W):
+    try:
+        os.remove(_phieu_cho(W))
+    except OSError:
+        pass
+
+
+def o_dia_thieu(W, buoc="dau", giu_cho=False):
+    """Ổ đĩa còn đủ chỗ cho bước sắp làm của lô W không? → "" nếu đủ, không thì câu báo cho người dùng.
+    30/12/2026: ổ E đầy, MVI_4131 / 4130 hỏng lúc dựng, 4133 / 4134 vừa mở đã chết, file biên tập 4130 bị ghi cụt → thà chờ còn hơn chạy.
+    buoc: "dau" = cả video (đo thật: file làm việc ≈ 3,5 lần video gốc) | "dung" = riêng bước dựng | "it" = việc nhỏ (AI, ghi file chữ)."""
+    import shutil
+    def nang(d):
+        try:
+            return sum(e.stat().st_size for e in os.scandir(d) if e.is_file())
+        except OSError:
+            return 0
+    G = 1024 ** 3
+    can = {"dau": 4 * nang(os.path.dirname(W) + "/goc") + G // 2, "dung": int(1.8 * nang(W + "/prep_dep")) + G // 3}.get(buoc, 0)
+    trong = shutil.disk_usage(W).free
+    if buoc != "it":
+        trong -= _da_xin_cho(W)                             # phần các video khác đang dựng sẽ còn ghi thêm
+    if trong >= max(can, G // 2):
+        if buoc == "dung" and giu_cho:
+            json.dump({"pid": os.getpid(), "can": can, "luc": time.time()}, open(_phieu_cho(W), "w", encoding="utf-8"))
+        return ""
+    trong = max(0, trong)
+    return "Ổ %s gần đầy: còn %.1f GB, cần %.1f GB. Dọn bớt là máy tự chạy tiếp." % (os.path.splitdrive(os.path.abspath(W))[0].rstrip(":") or "đĩa", trong / G, max(can, G // 2) / G)
+
+
 def noi(src, dst):
     """dst trỏ tới src mà không chép dữ liệu: symlink (macOS) / hardlink (Windows, cùng ổ) / chép (khác ổ)."""
     if os.path.islink(dst) or os.path.exists(dst):

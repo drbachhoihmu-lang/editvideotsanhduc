@@ -9,7 +9,7 @@ Hai mức:
    tải cảnh, nhạc, video gốc theo link (gdown), liệt kê thư mục Drive công khai. Mọi việc GHI (thêm dòng cảnh thiếu, giao video
    lên Drive, ghi sheet danh sách) báo lỗi rõ "chưa đăng nhập Google".
 """
-import csv, io, json, os, re, sys, time, urllib.parse, urllib.request, warnings
+import csv, io, json, os, re, sys, time, urllib.parse, urllib.request, warnings, threading
 import may
 
 warnings.filterwarnings("ignore", category=FutureWarning)
@@ -27,6 +27,7 @@ GID = {("1n_rCUBFRCLi5NlDZovoDvHZd3ETCLtjKeLNPxHOAqUY", "Kho Thần Kinh"): 1568
        ("1n_rCUBFRCLi5NlDZovoDvHZd3ETCLtjKeLNPxHOAqUY", "Âm thanh hiệu ứng"): 1214731593,
        ("13Zd7uRkbGXCXurEIhPvqWInO6fjb0u4Tdi8S5fw46Rs", "THẠC SĨ ANH ĐỨC"): 878385632}
 _dv = {}
+_rieng = threading.local()                                 # kết nối Drive / Sheet của từng luồng
 
 
 class ChuaDangNhap(RuntimeError):
@@ -102,18 +103,23 @@ def trang_thai():
     return kq
 
 
-def drive():
-    if "drive" not in _dv:
+def _ket_noi(ten, ban, viec):
+    """Mỗi luồng một kết nối Google riêng. 30/12/2026: các luồng của ứng dụng dùng chung một kết nối (httplib2 không cho phép)
+    nên lúc mở app thỉnh thoảng bị văng, hoặc báo lỗi SSL."""
+    c = can_dang_nhap(viec)
+    cu = getattr(_rieng, ten, None)
+    if not cu or cu[0] is not c:                             # đăng nhập lại / đăng xuất thì mã đổi → tạo kết nối mới
         from googleapiclient.discovery import build
-        _dv["drive"] = build("drive", "v3", credentials=can_dang_nhap("việc trên Google Drive"), cache_discovery=False)
-    return _dv["drive"]
+        cu = (c, build(ten, ban, credentials=c, cache_discovery=False)); setattr(_rieng, ten, cu)
+    return cu[1]
+
+
+def drive():
+    return _ket_noi("drive", "v3", "việc trên Google Drive")
 
 
 def sheets():
-    if "sheets" not in _dv:
-        from googleapiclient.discovery import build
-        _dv["sheets"] = build("sheets", "v4", credentials=can_dang_nhap("việc trên Google Sheet"), cache_discovery=False)
-    return _dv["sheets"]
+    return _ket_noi("sheets", "v4", "việc trên Google Sheet")
 
 
 # ------------------------------------------------------------------ link

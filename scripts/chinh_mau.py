@@ -3,7 +3,7 @@
 
 Người dùng chọn bỏ dò khuôn mặt (quá nặng: ~0,13–0,4 giây mỗi khung) và chỉ chỉnh màu cả khung. Bốn thông số (tab "Chỉnh màu",
 cai-dat.json mục "lam_dep"): sang (độ sáng), tuong_phan, suc_song (độ rực), nhiet (âm = lạnh, dương = ấm) — đều -100…100, 0 = không đổi.
-Mặc định là mức C người dùng chọn: sang 12, tuong_phan 8, suc_song 20, nhiet 0.
+Thêm 30/12/2026: vung_toi (nâng riêng vùng tối), cay (lá cây tươi hơn), 0…100. Mặc định khớp theo video mẫu 1230.mp4.
 
 Cách làm: gói 4 thông số thành một bảng màu 3D (.cube), ffmpeg áp bảng màu lên cả video rồi nén bằng card đồ hoạ (h264_nvenc; không có
 thì libx264). Không xử lý từng khung bằng Python nên chỉ mất khoảng thời gian nén video.
@@ -19,9 +19,9 @@ import cv2
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-MAC_DINH = {"bat": True, "sang": 12, "tuong_phan": 8, "suc_song": 20, "nhiet": 0, "trang": 80,   # mức C — người dùng chọn 29/11/2026
-            # CHỈNH DA MẶT (5/12/2026, người dùng: "mặt nhợt nhạt quá"): chỉ vùng mặt + cổ, chỉ các điểm có màu da. Tắt sẵn.
-            "mat_bat": False, "mat_hong": 50, "mat_am": 15, "mat_sang": 0}
+MAC_DINH = {"bat": True, "sang": 4, "tuong_phan": 14, "suc_song": 12, "nhiet": -14, "trang": 70, "vung_toi": 70, "cay": 55,   # "Trắng hồng" — người dùng chọn 30/12/2026
+            # CHỈNH DA MẶT (5/12/2026, người dùng: "mặt nhợt nhạt quá"): chỉ vùng mặt + cổ, chỉ các điểm có màu da.
+            "mat_bat": True, "mat_hong": 50, "mat_am": -16, "mat_sang": 8}
 MAT_O = ("mat_hong", "mat_am", "mat_sang")
 
 
@@ -32,11 +32,14 @@ def tham_so():
             t.update(json.loads(os.environ["DSV_LAM_DEP"]))
         else:
             import may
-            t.update(may.cai_dat().get("lam_dep") or {})
+            luu = may.cai_dat().get("lam_dep")
+            if luu:                                          # số đã lưu từ trước khi có hai thanh mới: coi như 0, không tự đổi màu của máy đó
+                t.update({"vung_toi": 0, "cay": 0, "mat_bat": False}); t.update(luu)
     except Exception:                                        # noqa: BLE001 — cài đặt hỏng: dùng mặc định
         pass
     so = lambda k: float(np.clip(float(t.get(k) or 0), -100, 100))
     kq = {"bat": bool(t.get("bat", True)), "sang": so("sang"), "tuong_phan": so("tuong_phan"), "suc_song": so("suc_song"), "nhiet": so("nhiet"), "trang": max(0.0, so("trang")),
+          "vung_toi": max(0.0, so("vung_toi")), "cay": max(0.0, so("cay")),
           "mat_bat": bool(t.get("mat_bat", False))}
     kq.update({k: so(k) for k in MAT_O})
     return kq
@@ -46,7 +49,7 @@ T = tham_so()
 
 
 def co_chinh():
-    return T["bat"] and any(T[k] for k in ("sang", "tuong_phan", "suc_song", "nhiet", "trang"))
+    return T["bat"] and any(T[k] for k in ("sang", "tuong_phan", "suc_song", "nhiet", "trang", "vung_toi", "cay"))
 
 
 def co_mat():
@@ -69,13 +72,13 @@ def do_da(rgb):
             * _muot(hsv[..., 2], 0.16, 0.36))
 
 
-def nen_f(rgb):
+def nen_f(rgb, toi=1.0):
     """Chỉnh màu cả khung trên ảnh float 0…1 (tắt chỉnh màu thì giữ nguyên)."""
     rgb = np.ascontiguousarray(rgb, dtype=np.float32)
     if not co_chinh():
         return rgb
     lab = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB)
-    L, A, B = chinh(lab[..., 0], lab[..., 1], lab[..., 2])
+    L, A, B = chinh(lab[..., 0], lab[..., 1], lab[..., 2], toi)
     return np.clip(cv2.cvtColor(np.stack([np.clip(L, 0, 100), A, B], -1).astype(np.float32), cv2.COLOR_LAB2RGB), 0, 1)
 
 
@@ -84,7 +87,7 @@ def mat_f(rgb):
     Hồng hào: đẩy về phía hồng (a*) và đậm màu hơn chút. Ấm: thêm vàng (b*). Sáng: nâng vùng sáng vừa, không cháy chỗ đã sáng."""
     rgb = np.ascontiguousarray(rgb, dtype=np.float32)
     g = nen_f(rgb)
-    lab = cv2.cvtColor(g, cv2.COLOR_RGB2LAB)
+    lab = cv2.cvtColor(nen_f(rgb, TOI_MAT) if T["vung_toi"] else g, cv2.COLOR_RGB2LAB)
     L, A, B = lab[..., 0], lab[..., 1], lab[..., 2]
     h, a, s = T["mat_hong"] / 100.0, T["mat_am"] / 100.0, T["mat_sang"] / 100.0
     A = A * (1.0 + 0.22 * h) + 9.0 * h + 2.0 * a
@@ -169,8 +172,23 @@ def theo_mat(src, W, H, n, fps):
     return np.stack([np.interp(t, x, a[:, k]) for k in range(4)], 1)
 
 
-def chinh(L, A, B):
-    """Chỉnh màu trong Lab (công thức giữ nguyên như bản cũ): nhiệt độ màu → độ rực → tương phản → độ sáng."""
+# Đường cong nâng vùng tối ở mức 70 (mặc định): luôn dốc lên (độ dốc nhỏ nhất ~0,7) để áo, tay, mặt không bị bệt mất khối
+TOI_VAO, TOI_RA = (0, 7, 11, 18, 35, 50, 65, 80, 100), (0, 12.7, 20, 32, 52, 63, 74, 85, 100)
+TOI_MAT = 0.35      # da mặt chỉ nhận chừng này phần nâng vùng tối: giữ bóng đổ, sống mũi, gò má
+
+
+def chinh(L, A, B, toi=1.0):
+    """Chỉnh màu trong Lab (công thức giữ nguyên như bản cũ): vùng tối → cây xanh → nhiệt độ màu → độ rực → tương phản → độ sáng."""
+    if T["vung_toi"] and toi:                               # NÂNG VÙNG TỐI (30/12/2026, theo video mẫu 1230.mp4): áo, tán cây sáng lên, đen vẫn là đen
+        k = toi * T["vung_toi"] / 70.0                      # màu đậm lên theo độ sáng để không bị bạc
+        Lm = L + k * (np.interp(L, TOI_VAO, TOI_RA).astype(np.float32) - L)
+        he = (Lm / np.maximum(L, 1.0)) ** 0.7
+        L = Lm; A = A * he; B = B * he
+    if T["cay"]:                                            # CÂY XANH TƯƠI (30/12/2026): chỉ các điểm có sắc lá cây; da, áo, tường không đổi
+        g = np.degrees(np.arctan2(B, A)); c = np.sqrt(A * A + B * B)
+        xanh = _muot(g, 88.0, 108.0) * (1.0 - _muot(g, 160.0, 185.0)) * _muot(c, 3.0, 10.0) * T["cay"] / 100.0
+        he = 1.0 + 0.6 * xanh
+        A = A * he; B = B * he
     if T["nhiet"]:                                          # dương = ấm (vàng), âm = lạnh (xanh)
         B = B + 0.14 * T["nhiet"]; A = A + 0.03 * T["nhiet"]
     if T["trang"]:                                          # LÀM TRẮNG (4/12/2026, 0…100): rút bớt sắc vàng (chỉ phần ngả vàng, chỗ đã trắng / ngả xanh

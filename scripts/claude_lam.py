@@ -59,6 +59,15 @@ def tep_ra(deliver, n):
     return "%s/claude/clip%s.mp4" % (deliver, n)
 
 
+def ban_moi(deliver, n):
+    """Video Claude làm từ ĐÚNG bản thô hiện tại (mới hơn bản thô) → đường dẫn; chưa có hoặc làm từ bản thô cũ → ""."""
+    ra = tep_ra(deliver, n)
+    try:
+        return ra if os.path.getmtime(ra) >= os.path.getmtime("%s/final/clip%s.mp4" % (deliver, n)) else ""
+    except OSError:
+        return ""
+
+
 def xuat(n):
     """Ghi cạnh video hai file cho Claude: clipN.moc-canh.txt (mốc cảnh + thẻ chữ, do final.py tính) và clipN.srt (phụ đề rời)."""
     import cfg, kho_tk

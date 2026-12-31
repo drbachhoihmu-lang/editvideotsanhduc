@@ -10,7 +10,7 @@ Ra kiemtra/soan_cN.txt: loi noi theo cau (giay GOC) + muc can xem + ket qua nghe
 """
 import json, os, re, subprocess, sys, unicodedata, wave
 import numpy as np
-import cfg
+import cfg, noi_lai
 
 HERE = os.path.dirname(os.path.abspath(__file__)); W = cfg.W; SR = 16000; FR = 320
 import may
@@ -82,6 +82,7 @@ for k, (loai, a, b, _) in enumerate(muc):
     if b2 - a2 > 28: b2 = a2 + 28
     jobs += [{"id": "m%d" % k, "a": round(a2, 2), "b": round(b2, 2), "model": "v3"},
              {"id": "m%d" % k, "a": round(a2, 2), "b": round(b2, 2), "model": "v2", "prompt": "Thạc sĩ Đức, cô chú anh chị"}]
+cum = noi_lai.cum_tieng(x); jobs += noi_lai.viec(cum)      # 30/12/2026: nghe riêng từng cụm để bắt câu nói lại bị Whisper nuốt
 kq = {}
 if jobs:
     jf, out = tmp + "/soan_viec.json", tmp + "/soan_kq.jsonl"
@@ -89,6 +90,9 @@ if jobs:
     subprocess.run([PYMLX, HERE + "/nghe_lai.py", "%s/audio/v%d.wav" % (W, n), jf, out], check=True, capture_output=True)
     for l in open(out, encoding="utf-8"):
         r = json.loads(l); kq.setdefault(r["id"], {})[r["model"]] = r
+
+nuot = noi_lai.tim(cum, ws, {k: r["v3"]["words"] for k, r in kq.items() if k[0] == "c" and "v3" in r})
+json.dump(nuot, open(tmp + "/noi_lai.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
 # 3. goi y noi lai / ngoai le
 toks = [(tok(w["w"]), w["s"]) for w in ws]
@@ -117,11 +121,14 @@ with open("%s/soan_c%d.txt" % (kt, n), "w", encoding="utf-8") as f:
         for m in ("v3", "v2"):
             if m in r:
                 f.write("    %s: %s | %s\n" % (m, r[m]["text"], " ".join("%s@%.2f" % (w[0], w[1]) for w in r[m]["words"])[:400]))
+    f.write("\n== MAY DA BAT: NOI LAI BI WHISPER NUOT (may tu cat luc nop, KHONG can lam gi; neu chac chan khong phai noi lai thi ghi \"giu_noi_lai\": [giay dau]) ==\n")
+    for m in nuot:
+        f.write("%.2f-%.2f bo: %s\n" % (m["drop"][0], m["drop"][1], m["drop"][2]))
     f.write("\n== NGHI NOI LAI (cum 3 tu lap trong 25 s) ==\n")
     for a, b, g in lap:
         f.write("%.2f va %.2f: '%s'\n" % (a, b, g))
     f.write("\n== NGHI NOI NGOAI LE VOI NGUOI QUAY ==\n")
     for t, s in ngoai:
         f.write("%.2f: %s\n" % (t, s))
-print("clip%d: doi moc %d tu, %d cho nghi (da nghe lai), %d cum lap, %d cau ngoai le -> kiemtra/soan_c%d.txt"
-      % (n, len(doi), len(muc), len(lap), len(ngoai), n))
+print("clip%d: doi moc %d tu, %d cho nghi (da nghe lai), %d cum lap, %d cho noi lai bi nuot, %d cau ngoai le -> kiemtra/soan_c%d.txt"
+      % (n, len(doi), len(muc), len(lap), len(nuot), len(ngoai), n))

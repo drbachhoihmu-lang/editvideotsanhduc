@@ -291,6 +291,7 @@ function lucNay(g){
     else if (dp.cho_ban) t = esc(dp.cho_ban);
     else if ((cc.dung_lai || []).length) t = `Cảnh minh hoạ mới đã có link. Bấm <b>▶ Chạy tiếp — dựng lại với cảnh mới</b> để thay cảnh tạm trong video ${cc.dung_lai.join(', ')}.`;
     else if (dung) t = `<b>${dung} video</b> đã dựng xong — xem thử rồi bấm <b>⬆ Giao lên Drive</b> ở bảng dưới.`;
+    else if (choCl && v.filter(x => x.muc === 7 && choClaude(x)).every(x => x.claude.cho_duyet)) t = `Claude đã làm xong. Bấm <b>▶ Bản Claude</b> ở bảng dưới để xem; ưng thì nhắn Claude “đưa lên Drive”.`;
     else if (choCl) t = `Video đang để <b>Claude làm</b>. Nhắn Claude: “làm các video đang chờ Claude”; Claude làm xong thì tự gửi lên Drive.`;
     if (t){ viec.push(dau + t); can = true; }
   }
@@ -306,7 +307,7 @@ function lucNay(g){
 const nhatKy = lo => (lo.nhat_ky || []).length ? `<div class="card"><h3>Vừa xong gần đây · ${esc(lo.ten)} <small>nhật ký của máy, mới nhất ở trên</small></h3><div class="body nk">${lo.nhat_ky.map(e => `<div><span class="g">${esc(e.gio)}</span><span class="${e.loi ? 'l' : ''}">${esc(e.chu)}</span></div>`).join('')}</div></div>` : '';
 // ô "Claude làm": video dựng bản thô, Claude lấy làm tiếp chưa
 const choClaude = x => x.claude && x.claude.tt !== 'xong', choGiao = x => x.muc === 7 && !choClaude(x);
-const chipClaude = x => { if (!x.claude) return ''; const [lop, chu] = {xong: ['ok', '✓ Claude đã làm xong'], lay: ['run', 'Claude đã lấy, đang làm'], cho: ['warn', 'Claude chưa lấy']}[x.claude.tt];
+const chipClaude = x => { if (!x.claude) return ''; const [lop, chu] = {xong: ['ok', '✓ Claude đã làm xong'], lay: ['run', 'Claude đã lấy, đang làm'], cho: ['warn', 'Claude chưa lấy'], duyet: ['ok', '✓ Claude đã làm xong, chờ bạn duyệt']}[x.claude.cho_duyet ? 'duyet' : x.claude.tt];
   return ` <span class="chip ${lop}" title="${esc(x.claude.luc)}">🤖 ${chu}</span>`; };
 function veTheoDoi(){
   $('claudeLam').checked = S.may.claude_lam;
@@ -347,7 +348,7 @@ function veTheoDoi(){
       <td>${x.tieu_de ? `<span class="ma-vid">${esc(x.ma)}</span><b>${esc(x.tieu_de)}</b>` : `<b>${esc(lo.ten)}</b>`}<div class="muted">${esc(x.ma)}${x.dai ? ' · ' + phut(x.dai) : ''} · ${lo.khung === 'ngang' ? 'ngang 16:9' : 'dọc 9:16'} · ${esc(lo.tam_ngung ? '⏸ đang tạm dừng — bấm ▶ để chạy tiếp' : lo.xep_hang ? '⏳ xếp hàng — tới lượt sẽ tự chạy' : lo.tam_dung ? 'đã dừng' : x.buoc)}${chipClaude(x)}</div></td>
       ${x.cot.map((s, i) => `<td class="c">${oBuoc(s, COT[i])}</td>`).join('')}
       <td>${x.canh.length ? co + ' cảnh' : '<span class="muted">chưa chọn</span>'}${x.thieu ? ` <span class="chip warn">thiếu ${x.thieu}</span>` : ''}</td>
-      <td class="muted" style="white-space:nowrap">${dp.chay ? (lo.tam_ngung ? `<button class="btn sm go" data-act="tiep_lo" data-lo="${esc(lo.ten)}" title="Tiếp tục video này từ chỗ đang dở">▶</button> ` : `<button class="btn sm" data-act="ngung_lo" data-lo="${esc(lo.ten)}" title="Tạm dừng video này (bấm ▶ thì chạy tiếp đúng chỗ đang dở)">⏸</button> `) + `<button class="btn sm danger" data-act="dung_lo" data-lo="${esc(lo.ten)}" title="Dừng hẳn video này">■</button> ` : lo.xep_hang ? `<span class="chip">xếp hàng</span> <button class="btn sm" data-act="bo_xep" data-lo="${esc(lo.ten)}" title="Bỏ video này khỏi hàng chờ (không chạy nữa cho tới khi bạn bấm ▶)">✕</button> ` : (dungCho(lo) ? '<span class="chip warn" title="Video đã dừng hẳn ở bước tạo cảnh, không chiếm máy. Tạo cảnh xong bấm “Đã tạo xong cảnh — chạy tiếp” ở trên bảng">■ đã dừng</span> ' : x.muc < 7 ? `<button class="btn sm go" data-act="chay_lo" data-lo="${esc(lo.ten)}" title="Chạy video này">▶</button> ` : '')}${x.xem ? `<button class="btn sm" data-act="xem" data-src="${esc(x.xem)}">▶ Xem</button> ` : ''}${mo[k] ? '▾' : '▸'}</td></tr>`;
+      <td class="muted" style="white-space:nowrap">${dp.chay ? (lo.tam_ngung ? `<button class="btn sm go" data-act="tiep_lo" data-lo="${esc(lo.ten)}" title="Tiếp tục video này từ chỗ đang dở">▶</button> ` : `<button class="btn sm" data-act="ngung_lo" data-lo="${esc(lo.ten)}" title="Tạm dừng video này (bấm ▶ thì chạy tiếp đúng chỗ đang dở)">⏸</button> `) + `<button class="btn sm danger" data-act="dung_lo" data-lo="${esc(lo.ten)}" title="Dừng hẳn video này">■</button> ` : lo.xep_hang ? `<span class="chip">xếp hàng</span> <button class="btn sm" data-act="bo_xep" data-lo="${esc(lo.ten)}" title="Bỏ video này khỏi hàng chờ (không chạy nữa cho tới khi bạn bấm ▶)">✕</button> ` : (dungCho(lo) ? '<span class="chip warn" title="Video đã dừng hẳn ở bước tạo cảnh, không chiếm máy. Tạo cảnh xong bấm “Đã tạo xong cảnh — chạy tiếp” ở trên bảng">■ đã dừng</span> ' : x.muc < 7 ? `<button class="btn sm go" data-act="chay_lo" data-lo="${esc(lo.ten)}" title="Chạy video này">▶</button> ` : '')}${x.xem ? `<button class="btn sm" data-act="xem" data-src="${esc(x.xem)}">▶ Xem</button> ` : ''}${x.claude && x.claude.xem ? `<button class="btn sm primary" data-act="xem" data-src="${esc(x.claude.xem)}" title="Bản Claude làm — bản này mới được gửi lên Drive">▶ Bản Claude</button> ` : ''}${mo[k] ? '▾' : '▸'}</td></tr>`;
     if (mo[k]) h += `<tr><td colspan="${COT.length + 4}" class="ct">${dieuKhien(lo)}${chiTiet(x)}</td></tr>`;
   }
   for (const m of cho){                                     // vừa thêm: hiện ngay, trước cả lúc tải video về
@@ -533,8 +534,10 @@ let mauVe = false, mauT = null, mauAnh = '', mauDay = '', mauLo = '', mauDang = 
 const MAU_O = [
   ['Cả khung hình', [
     ['sang', 'Độ sáng', -100, 100, 'Sáng hơn (dương) hoặc tối đi (âm).'],
+    ['vung_toi', 'Nâng vùng tối', 0, 100, 'Áo tối, tán cây, góc khuất sáng lên; da và trời gần như giữ nguyên. Hình tối thử 60–80.'],
     ['tuong_phan', 'Tương phản', -100, 100, 'Chỗ sáng sáng hơn, chỗ tối tối hơn (dương) hoặc dịu đi (âm).'],
     ['suc_song', 'Độ rực màu', -100, 100, 'Màu tươi hơn (dương) hoặc nhạt đi (âm). Ưu tiên chỗ màu còn nhạt nên da không bị cháy đỏ.'],
+    ['cay', 'Cây xanh tươi', 0, 100, 'Chỉ lá cây, cỏ tươi hơn; da và áo giữ nguyên.'],
     ['nhiet', 'Nhiệt độ màu', -100, 100, 'Âm là lạnh (ngả xanh), dương là ấm (ngả vàng).'],
     ['trang', 'Làm trắng', 0, 100, 'Rút bớt sắc vàng và nâng sáng da, nền. 0 là không làm; hình bị vàng thử 30–50.']]]];
 const MAU_MAT = [
@@ -742,7 +745,7 @@ document.addEventListener('click', async e => {
   else if (a === 'chon_nhom'){ nhomChon = d.nhom; ve(); }
   else if (a === 'don_nhom'){
     const xoa = (d.los || '').split('|').filter(Boolean); if (!xoa.length) return;
-    if (confirm(`Dọn ${xoa.length} video đã giao lên Drive khỏi máy?\n\n${xoa.join(', ')}\n\nCẢ thư mục của mỗi video (video gốc, file làm việc, bản đã dựng) vào Thùng rác — lấy lại được cho tới khi bạn đổ Thùng rác. Bản trên Drive không bị đụng tới.`)) api('/api/don_nhom', {los: xoa});
+    if (confirm(`Dọn ${xoa.length} video đã giao lên Drive khỏi máy?\n\n${xoa.join(', ')}\n\nCẢ thư mục của mỗi video (video gốc, file làm việc, bản đã dựng) vào Thùng rác — lấy lại được cho tới khi bạn đổ Thùng rác.\n\nFile tạm dựng hiệu ứng trên ổ C (cũ hơn 1 ngày) xoá hẳn.\n\nGiữ nguyên: bản trên Drive, kho cảnh, kho nhạc, kho âm thanh dùng chung.`)) api('/api/don_nhom', {los: xoa});
   }
   else if (a === 'dung_nhom'){
     const ds = d.los.split('|');

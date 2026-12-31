@@ -104,8 +104,14 @@ def run(n):
     # final.py bù hình theo đúng khoảng trễ này (audio_offset) -> tiếng đi sớm hơn khuôn miệng (lô 22/11/2026: 5 clip điện
     # thoại tiếng bắt đầu trễ 0,77 s, giao rồi mới biết lệch).
     tre = tre_tieng(src)
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", src, "-itsoffset", "%.6f" % tre, "-i", out, "-map", "0:v", "-map", "1:a",
-                    "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", dst], check=True)
+    tam = dst[:-4] + ".tam.mp4"                             # ghi ra file tạm rồi mới đổi tên: ổ đầy giữa chừng để lại file cụt, lần sau dung.py tưởng đã xong (MVI_4131, 30/12/2026)
+    r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", src, "-itsoffset", "%.6f" % tre, "-i", out, "-map", "0:v", "-map", "1:a",
+                    "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", tam])
+    if r.returncode:
+        if os.path.exists(tam):
+            os.remove(tam)
+        sys.exit("clip%d: ghep tieng da loc on loi (ma %d)" % (n, r.returncode))
+    os.replace(tam, dst)
     con = tre_tieng(dst)
     if abs(con - tre) > 0.03:
         os.remove(dst)

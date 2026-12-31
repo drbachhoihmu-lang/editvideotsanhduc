@@ -288,6 +288,33 @@ def mo_khoa(tam=False):
 mo_khoa.cu = ""
 
 
+def cho_o_dia(buoc):
+    """Ổ gần đầy: đứng chờ (báo ở thanh trên), có chỗ là tự làm tiếp — không để video lỗi hàng loạt."""
+    da_bao = False
+    while True:
+        m = may.o_dia_thieu(W, buoc)
+        if not m:
+            if da_bao:
+                ghi("ổ đĩa đã có chỗ — làm tiếp"); tt(cho_ban="")
+            return
+        try:
+            if not da_bao:
+                ghi(m); da_bao = True
+            tt(viec="Chờ chỗ trống trên ổ đĩa", cho_ban=m)
+        except OSError:                                    # đầy tới mức không ghi nổi cả dòng báo
+            pass
+        time.sleep(20)
+
+
+def dang_dung(n):
+    """Bước dựng của video n đang chạy? (dòng cuối của day_chuyen.log về bước dựng là "bat dau")"""
+    try:
+        d = [l for l in open(DC + "/day_chuyen.log", encoding="utf-8", errors="replace") if "dung clip%d " % n in l]
+    except OSError:
+        return False
+    return bool(d) and "bat dau" in d[-1]
+
+
 # ------------------------------------------------------------------ vòng chính
 def main():
     open(DC + "/pid_dieu_phoi.txt", "w").write(str(os.getpid()))
@@ -297,11 +324,14 @@ def main():
         os.remove(L.ok)
     L.lay(lambda m: tt(viec=m, cho_ban=""))
     ghi("=== điều phối bắt đầu: %d video, AI theo thứ tự %s ===" % (len(clips), " → ".join(nao.TEN[t] for t in nao.thu_tu("bien_tap")) or "(chưa có AI nào dùng được)"))
+    if not any(co("prep_dep/clip%d.mp4" % n) for n in clips):
+        cho_o_dia("dau")
     chuan_bi()
     dc = bat_day_chuyen()
     done = lambda k, n: os.path.exists("%s/%s_%d.done" % (DC, k, n))
     lan_kho, da_bao_cho = 0, False
     while True:
+        cho_o_dia("it")
         viec_ai = False
         for n in clips:
             if os.path.exists("%s/bt_hong_%d.txt" % (DP, n)):
@@ -359,7 +389,8 @@ def main():
                     tt(viec="Đã dừng — chờ bạn tạo cảnh", ai="", dung_cho_canh=True)
                     return
         elif con:
-            tt(viec="Máy đang chạy dây chuyền (%d/%d video dựng xong)" % (len(xong), len(clips)), cho_ban="")
+            day = may.o_dia_thieu(W, "dung") if san and co("kiemtra/canh_du.done") and not any(os.path.exists("%s/dung_%d.out" % (DC, n)) and dang_dung(n) for n in san) else ""
+            tt(viec="Chờ chỗ trống trên ổ đĩa" if day else "Máy đang chạy dây chuyền (%d/%d video dựng xong)" % (len(xong), len(clips)), cho_ban=day)
         tt(loi=["video %d" % n for n in loi])
         if not con:
             break

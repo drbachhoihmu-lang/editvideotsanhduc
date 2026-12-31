@@ -5,6 +5,7 @@ import { ListV3, listSchema } from "./overlays/ListV3";
 import { LowerThird, lowerSchema } from "./overlays/LowerThird";
 import { PhraseV3, phraseSchema } from "./overlays/PhraseV3";
 import { TitleWindow, titleSchema } from "./overlays/TitleWindow";
+import { ClaudeLop, lopSchema } from "./claude/Lop";
 import { FPS, HEIGHT, WIDTH, withDuration } from "./overlays/shared";
 
 // Thẻ chữ cho skill ds-video-vertical — scripts/render_ov.py gọi theo id composition,
@@ -12,6 +13,17 @@ import { FPS, HEIGHT, WIDTH, withDuration } from "./overlays/shared";
 export const RemotionRoot: React.FC = () => {
   return (
     <Folder name="TheChu">
+      <Composition
+        id="ClaudeLop"
+        component={ClaudeLop}
+        schema={lopSchema}
+        calculateMetadata={withDuration()}
+        durationInFrames={90}
+        fps={FPS}
+        width={WIDTH}
+        height={HEIGHT}
+        defaultProps={{ durationSec: 3, the: [] }}
+      />
       <Composition
         id="PhraseV3"
         component={PhraseV3}
