@@ -16,6 +16,7 @@ Thêm video và theo dõi nằm chung trên **một màn hình "Video"** (màn h
    Hoặc dán link thư mục Drive vào ô bên cạnh → **Lấy từ Drive** → tick video cần làm → **Thêm các video đã tick**.
    Máy chép / tải video, tách tiếng, chuyển giọng nói thành chữ; video đang lấy về hiện ngay dưới thanh thêm video,
    xong thì thành một hàng trong bảng theo dõi bên dưới.
+   Nhiều video thì máy làm lần lượt theo mức "Số video chạy cùng lúc" (x1–x4) ở Cài đặt: có chỗ trống mới tải video kế tiếp.
 2. Xong bước đó video **tự chạy** (tắt được ở Cài đặt; khi tắt thì bấm **▶ Chạy** ở bảng). Máy và AI làm lần lượt:
    cân màu → làm đẹp hình → soạn sẵn bản lời → **AI biên tập** (cắt câu nói lại, sửa chữ, chọn cảnh, nhạc, tiêu đề)
    → máy kiểm bản cắt → **AI xem lại** → chờ cảnh → dựng video.

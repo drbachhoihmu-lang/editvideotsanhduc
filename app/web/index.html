@@ -331,7 +331,7 @@ function veTheoDoi(){
     ${chayThat.length ? `<button class="btn sm" data-act="ngung_nhom" data-los="${esc(chayThat.map(l => l.ten).join('|'))}" title="Tạm dừng: máy đứng yên, không chiếm CPU; bấm Tiếp tục thì làm tiếp đúng chỗ đang dở">⏸ Tạm dừng${chayThat.length > 1 ? ' ' + chayThat.length + ' video' : chayThat.length ? ' ' + esc(chayThat[0].ten) : ''}</button>` : ''}
     ${dangNgung.length ? `<button class="btn sm go" data-act="tiep_nhom" data-los="${esc(dangNgung.map(l => l.ten).join('|'))}">▶ Tiếp tục${dangNgung.length > 1 ? ' ' + dangNgung.length + ' video' : dangNgung.length ? ' ' + esc(dangNgung[0].ten) : ''}</button>` : ''}
     ${canDung.length ? `<button class="btn sm danger" data-act="dung_nhom" data-los="${esc(canDung.map(l => l.ten).join('|'))}" title="Dừng hẳn: việc đang làm dở bị ngắt, video xếp hàng rời hàng; bấm ▶ Chạy thì làm tiếp">■ Dừng${canDung.length > 1 ? ' cả ' + canDung.length + ' video' : ''}</button>${chayThat.length ? `<span class="chip run">đang làm ${esc(chayThat[0].ten)}</span>` : dangNgung.length ? '<span class="chip warn">đang tạm dừng</span>' : ''}${xepHang.length ? `<span class="chip">${xepHang.length} video xếp hàng</span>` : ''}` : ''}
-    ${conLay.length ? (S.hd_tam_dung ? `<button class="btn sm go" data-act="hd_tiep">▶ ${S.hd_cho_bat_dau ? 'Bắt đầu làm' : 'Lấy tiếp'} ${conLay.length} video</button>` : `<button class="btn sm" data-act="hd_tam" title="Tạm dừng khâu tải video về + chuyển giọng nói thành chữ. Video đã tải xong không phải tải lại">⏸ Tạm dừng lấy video</button>`)
+    ${conLay.length ? (S.hd_tam_dung ? `<button class="btn sm go" data-act="hd_tiep">▶ ${S.hd_cho_bat_dau ? 'Bắt đầu làm' : 'Lấy tiếp'} ${conLay.length} video</button>` : `<button class="btn sm" data-act="hd_tam" title="Không lấy thêm video mới; video đang biên tập / dựng vẫn làm nốt. Video đã tải xong không phải tải lại">⏸ Tạm dừng lấy video</button>`)
       + `<button class="btn sm danger" data-act="hd_dung" data-n="${conLay.length}" title="Dừng hẳn khâu lấy video và bỏ các video chưa lấy xong khỏi danh sách">■ Dừng lấy · bỏ ${conLay.length} video</button>` : ''}
     ${choCanh.length ? `<button class="btn sm go" data-act="mo_khoa_nhom" data-los="${esc(choCanh.map(l => l.ten).join('|'))}" ${dangMo ? 'disabled' : ''} title="Bạn đã tạo cảnh và dán link vào Kho Thần Kinh: máy tải cảnh về rồi dựng tiếp các video đang dừng chờ cảnh">✓ Đã tạo xong cảnh — chạy tiếp${choCanh.length > 1 ? ' ' + choCanh.length + ' video' : ''}</button>
       <button class="btn sm" data-act="mo_khoa_nhom" data-tam="1" data-los="${esc(choCanh.map(l => l.ten).join('|'))}" ${dangMo ? 'disabled' : ''} title="Không chờ cảnh mới: khe nào thiếu thì dùng cảnh tạm, không có cảnh tạm thì bỏ khe">Dựng bằng cảnh tạm</button>
@@ -749,7 +749,10 @@ document.addEventListener('click', async e => {
   }
   else if (a === 'dung_nhom'){
     const ds = d.los.split('|');
-    if (confirm(`Dừng ${ds.length > 1 ? 'cả ' + ds.length + ' video (đang làm và đang xếp hàng)' : 'video ' + ds[0]}?\n\nViệc đang làm dở (AI biên tập, chỉnh màu, dựng) bị ngắt; bấm ▶ Chạy sẽ làm tiếp từ chỗ dở.`)) for (const t of ds) await api('/api/dung_lo', {lo: t, khong_hoi: true});
+    if (confirm(`Dừng ${ds.length > 1 ? 'cả ' + ds.length + ' video (đang làm và đang xếp hàng)' : 'video ' + ds[0]}?\n\nViệc đang làm dở (AI biên tập, chỉnh màu, dựng) bị ngắt; bấm ▶ Chạy sẽ làm tiếp từ chỗ dở. Các video chưa lấy về cũng tạm dừng.`)){
+      if (!S.hd_tam_dung && S.hang_doi.some(m => ['cho', 'dang_tai', 'da_tai', 'dang_chu'].includes(m.trang_thai))) await api('/api/hang_doi_dung', {});   // dừng khâu lấy video trước, không thì máy gọi luôn video kế
+      for (const t of ds) await api('/api/dung_lo', {lo: t, khong_hoi: true});
+    }
   }
   else if (a === 'bo_xep') api('/api/dung_lo', {lo: d.lo, khong_hoi: true});
   else if (a === 'ngung_lo') api('/api/tam_ngung_lo', {lo: d.lo});

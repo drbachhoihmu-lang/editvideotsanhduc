@@ -5,11 +5,12 @@ dựng) do dieu_phoi.py làm — ứng dụng tự gọi, hoặc người dùng 
 Mỗi lần chạy gom các mục "cho" cùng chiều quay (ngang / dọc) thành một lô lo-<ngày><tháng>[-2,-3…]; ghi <lô>/nguon.json
 (id Drive / đường dẫn từng video) và cập nhật trạng thái từng mục trong hang_doi.json:
 cho → dang_tai → da_tai → dang_chu → san_sang (hoặc loi).
+Bật "tự chạy": mỗi lần chạy chỉ lấy MỘT video, xếp nó vào hàng biên tập rồi thoát; luot.goi_ke_tiep() gọi lấy video kế khi còn chỗ (31/12/2026).
 Mục trong hàng đợi: {"id", "ten", "ngang" (None = chưa biết, xem sau khi tải), "nguon", "duong_dan" (file trên máy, nếu có)}.
 Dùng: python chuan_bi_lo.py    (ứng dụng tự gọi; BTD_LO = thư mục lô khác khi kiểm thử)
 """
 import builtins, json, os, re, shutil, subprocess, sys, time, unicodedata
-import may, gf, hang_doi
+import may, gf, hang_doi, luot
 
 LO = may.LO
 HANG_DOI = os.path.join(LO, "hang_doi.json")
@@ -130,10 +131,16 @@ if __name__ == "__main__":
     os.makedirs(LO, exist_ok=True)
     may.cap_quyen(LO)
     khoa = open(HANG_DOI + ".lock", "w")
-    try:
-        may.khoa(khoa, cho=False)
-    except BlockingIOError:
+    for lan in range(10):                                   # luot.dang_lay() thử khoá này trong chớp mắt: bị giữ thì thử lại vài lần
+        try:
+            may.khoa(khoa, cho=False); break
+        except BlockingIOError:
+            time.sleep(0.3)
+    else:
         sys.exit("Hàng đợi đang được xử lý ở tiến trình khác.")
+    tung_video = may.cai_dat().get("tu_chay", True)
+    if tung_video and luot.het_cho():
+        sys.exit(0)
     open(HANG_DOI + ".pid", "w").write(str(os.getpid()))    # ứng dụng đọc để Tạm dừng / Dừng khâu lấy video
     # lần chạy trước bị ngắt giữa chừng (tắt máy, lỗi): mục còn dở chuyển thành lỗi để người dùng bỏ rồi thêm lại
     hang_doi.sua(HANG_DOI, lambda muc: [m.update(trang_thai="loi", loi="lần trước bị ngắt giữa chừng — bấm bỏ rồi thêm lại")
@@ -142,7 +149,16 @@ if __name__ == "__main__":
         cho = [m for m in hang_doi.doc(HANG_DOI) if m["trang_thai"] == "cho"]
         if not cho:
             break
+        if tung_video:
+            cho = [min(cho, key=lambda m: m["ten"])]
         tai_truoc(cho)
         cho = [m for m in cho if m.get("trang_thai") != "loi" and m.get("ngang") is not None]
         for m in sorted(cho, key=lambda m: m["ten"]):       # mỗi video một thư mục riêng
             mot_lo([m])
+        if tung_video and cho:
+            m = next((m for m in hang_doi.doc(HANG_DOI) if m["id"] == cho[0]["id"]), {})
+            if m.get("trang_thai") == "san_sang":           # lấy được một video: xếp vào hàng biên tập rồi thoát (lỗi thì thử video kế)
+                luot.xep(m["lo"]); break
+    khoa.close()
+    if tung_video:
+        luot.goi_ke_tiep()

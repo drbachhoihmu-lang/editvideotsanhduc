@@ -9,8 +9,8 @@ N video = N chỗ (luot.lock, luot_2.lock…). Việc nặng và AI còn qua kho
 bật hết cả hàng (17/12/2026: 70 video cùng chạy mà không nhanh hơn).
 Lượt = khoá file (msvcrt / fcntl) nên tiến trình chết là lượt tự nhả. Hàng chờ: <dữ liệu>/.luot/<thứ tự>_<video>.json (pid).
 """
-import json, os, subprocess, time
-import may
+import contextlib, json, os, subprocess, time
+import hang_doi, may
 
 THU_MUC = may.HOME + "/.luot"
 
@@ -75,12 +75,70 @@ def bat(ten):
     return p
 
 
+# ------------------------------------------------------------------ LẤY VIDEO cũng theo lượt (31/12/2026)
+# Người dùng: "bấm bắt đầu 27 video, muốn làm từng video 1, không chiếm CPU để đợi". Trước đây chuan_bi_lo.py tải + chuyển chữ một mạch cả
+# hàng rồi mới biên tập. Nay (khi bật "tự chạy") mỗi lần nó chỉ lấy MỘT video rồi thoát; còn chỗ thì goi_ke_tiep() gọi lấy video kế.
+HANG_DOI = may.LO + "/hang_doi.json"
+HD_TAM = may.LO + "/hang_doi_tam_dung.txt"                  # có file này = khâu lấy video đang tạm dừng / chờ bấm ▶ Bắt đầu
+
+
+@contextlib.contextmanager
+def xet_cho():
+    """Đếm chỗ trống + bật video phải làm liền một mạch: ứng dụng và các bộ điều phối cùng xét một lúc thì bật thừa video."""
+    os.makedirs(THU_MUC, exist_ok=True)
+    with open(THU_MUC + "/xet_cho.lock", "a") as f:
+        may.khoa(f)
+        yield
+
+
+def dang_lay():
+    """chuan_bi_lo.py đang lấy video (còn giữ khoá hàng đợi)? Tính là chiếm một chỗ."""
+    try:
+        with open(HANG_DOI + ".lock", "a") as f:
+            may.khoa(f, cho=False)
+        return False
+    except BlockingIOError:
+        return True
+    except OSError:
+        return False
+
+
+def lay_theo_luot():
+    """Có video chờ lấy mà máy được tự lấy (bật "tự chạy", không tạm dừng)?"""
+    return (may.cai_dat().get("tu_chay", True) and not os.path.exists(HD_TAM)
+            and any(m["trang_thai"] == "cho" for m in hang_doi.doc(HANG_DOI)))
+
+
+def het_cho():
+    """Video đang làm + đang xếp hàng đã đủ số chỗ? (chuan_bi_lo.py hỏi lại ngay trước khi lấy một video)"""
+    with xet_cho():
+        return len(dang_lam()) + len(hang_cho()) >= may.so_cung_luc()
+
+
+def bat_lay():
+    """Lấy một video kế tiếp về (tiến trình riêng, đóng ứng dụng vẫn chạy). Chờ nó giữ khoá hàng đợi rồi mới trả về, để người xét sau thấy."""
+    env = dict(os.environ, BTD_LO=may.LO, PYTHONUTF8="1"); env.pop("DSV_BATCH", None)
+    p = subprocess.Popen([may.PY, "-X", "utf8", may.HERE + "/chuan_bi_lo.py"], cwd=may.HERE, env=env,
+                     stdout=open(THU_MUC + "/lay_video.out", "a", encoding="utf-8"), stderr=subprocess.STDOUT,
+                     stdin=subprocess.DEVNULL, creationflags=may.KHONG_CUA_SO, start_new_session=not may.WIN)
+    het = time.time() + 8
+    while time.time() < het and p.poll() is None and not dang_lay():
+        time.sleep(0.1)
+
+
 def goi_ke_tiep(tru=None):
-    """Còn chỗ (số video đang làm, trừ `tru` = video sắp thoát, < so_cung_luc) → bật các video xếp trước nhất cho đủ. Trả tên các video vừa bật."""
+    with xet_cho():
+        return _goi_ke_tiep(tru)
+
+
+def _goi_ke_tiep(tru):
+    """Còn chỗ (số video đang làm + đang lấy về, trừ `tru` = video sắp thoát, < so_cung_luc) → bật các video xếp trước nhất cho đủ; hết video
+    xếp hàng mà vẫn còn chỗ → lấy video kế tiếp về. Trả tên các video vừa bật."""
     dang = dang_lam(tru)
     if tru is None and dang and all(os.path.exists(_W(t) + "/kiemtra/tam_ngung.txt") for t in dang):
         return None                                        # người dùng đang TẠM DỪNG hết: không tự gọi thêm (17/12/2026)
-    trong = may.so_cung_luc() - len(dang)
+    lay = dang_lay()
+    trong = may.so_cung_luc() - len(dang) - lay
     kq = []
     for ten in hang_cho() if trong > 0 else []:
         if len(kq) >= trong:
@@ -88,6 +146,8 @@ def goi_ke_tiep(tru=None):
         if ten == tru or not bo_xep(ten):                   # bỏ dấu được = mình giành quyền bật (ứng dụng và bộ điều phối có thể cùng gọi)
             continue
         bat(ten); kq.append(ten)
+    if len(kq) < trong and not lay and lay_theo_luot():    # khâu lấy video chỉ có một tiến trình
+        bat_lay()
     return ", ".join(kq) or None
 
 

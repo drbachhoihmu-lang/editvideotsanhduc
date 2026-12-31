@@ -751,17 +751,20 @@ def api_them_hang_doi(d):
                                 them_luc=time.strftime("%d/%m %H:%M"), trang_thai="cho", lo="", loi=""))
                 co.add(fid); n += 1
         return n
+    dang_lam_hang = luot.lay_theo_luot()                   # hàng đang được làm lần lượt: video mới chỉ việc nối vào cuối
     n = hang_doi.sua(HANG_DOI, them)
     if not n:
         return {"ok": False, "msg": "Không có video mới để thêm."}
     if os.path.exists(HD_TAM):
         return {"ok": True, "msg": "Đã thêm %d video — chưa chạy. Thêm tiếp link khác nếu cần, đủ rồi thì bấm ▶ Bắt đầu ở bảng bên dưới." % n}
-    if not _hd_dang_chay():
+    if not _hd_dang_chay() and not dang_lam_hang:
         # 8/12/2026: thêm xong KHÔNG tự chạy — chờ người dùng dán thêm link / thêm video khác rồi mới bấm ▶ Bắt đầu (nút hd_tiep)
         open(HD_TAM, "w", encoding="utf-8").write(HD_CHO)
         return {"ok": True, "msg": "Đã thêm %d video — chưa chạy. Thêm tiếp link khác nếu cần, đủ rồi thì bấm ▶ Bắt đầu ở bảng bên dưới." % n}
+    if cai_dat_may()["tu_chay"]:
+        return {"ok": True, "msg": "Đã thêm %d video vào cuối hàng — tới lượt máy tự làm." % n}
     chay_nen("hang_doi", lam_hang_doi)                     # máy đang lấy video dở: video mới nối vào hàng
-    return {"ok": True, "msg": "Đã thêm %d video. Máy đang lấy video và chuyển giọng nói thành chữ%s." % (n, "; xong sẽ tự chạy biên tập" if cai_dat_may()["tu_chay"] else "; xong thì bấm ▶ Chạy ở bảng bên dưới")}
+    return {"ok": True, "msg": "Đã thêm %d video. Máy đang lấy video và chuyển giọng nói thành chữ; xong thì bấm ▶ Chạy ở bảng bên dưới." % n}
 
 
 def api_hang_doi_bo(d):
@@ -773,7 +776,7 @@ def api_hang_doi_bo(d):
     return {"ok": bool(da_bo), "msg": "Đã bỏ khỏi hàng đợi." if da_bo else "Mục đang chạy, chưa bỏ được."}
 
 
-HD_TAM = os.path.join(LO, "hang_doi_tam_dung.txt")          # có file này = người dùng đang tạm dừng khâu lấy video
+HD_TAM = luot.HD_TAM                                       # có file này = người dùng đang tạm dừng khâu lấy video
 HD_CHO = "cho_bat_dau"                                    # nội dung file trên khi video mới thêm đang chờ người dùng bấm ▶ Bắt đầu (chưa phải tạm dừng giữa chừng)
 _HD = {"p": None, "ngat": False}
 
@@ -793,9 +796,17 @@ def chay_script(ghi, lenh, them_env=None, giu=None):
 
 
 def lam_hang_doi(ghi):
-    """Chuẩn bị lô từ hàng đợi; xong thì (nếu bật "tự chạy") gọi bộ điều phối cho các lô vừa sẵn sàng."""
+    """Bấm ▶ Bắt đầu. Bật "tự chạy": làm xong hẳn từng video rồi mới lấy video kế (luot.goi_ke_tiep). Tắt: chỉ lấy hết video về, chờ bấm ▶ Chạy."""
     if os.path.exists(HD_TAM):
         ghi("Khâu lấy video đang tạm dừng — bấm ▶ Lấy tiếp."); return
+    if cai_dat_may()["tu_chay"]:
+        for ten in sorted({m["lo"] for m in hang_doi.doc(HANG_DOI) if m.get("lo") and m["trang_thai"] == "san_sang"}):
+            W = "%s/%s/lam-viec" % (LO, ten)
+            if os.path.exists(W + "/config.json") and not os.path.exists(W + "/kiemtra/dp/trang_thai.json"):
+                ghi(api_chay_lo({"lo": ten})["msg"])
+        with _khoa_chay:
+            luot.goi_ke_tiep()
+        return
     _HD["ngat"] = False
     try:
         chay_script(ghi, [may.PY, S + "/chuan_bi_lo.py"], giu=_HD)
@@ -803,12 +814,6 @@ def lam_hang_doi(ghi):
         if _HD["ngat"]:                                    # người dùng bấm Tạm dừng / Dừng: không phải lỗi
             ghi("Đã dừng lấy video theo lệnh của bạn."); return
         raise
-    if not cai_dat_may()["tu_chay"]:
-        return
-    for ten in sorted({m["lo"] for m in hang_doi.doc(HANG_DOI) if m.get("lo") and m["trang_thai"] == "san_sang"}):
-        W = "%s/%s/lam-viec" % (LO, ten)
-        if os.path.exists(W + "/config.json") and not os.path.exists(W + "/kiemtra/dp/trang_thai.json"):
-            ghi(api_chay_lo({"lo": ten})["msg"])
 
 
 # ------------------------------------------------------------------ chạy / dừng lô, cảnh, giao
@@ -820,16 +825,7 @@ def _W(d):
     return ten, W
 
 
-def _hd_dang_chay():
-    """chuan_bi_lo.py còn giữ khoá hàng đợi không."""
-    try:
-        with open(HANG_DOI + ".lock", "a") as f:
-            may.khoa(f, cho=False)
-        return False
-    except BlockingIOError:
-        return True
-    except OSError:
-        return False
+_hd_dang_chay = luot.dang_lay                              # chuan_bi_lo.py còn giữ khoá hàng đợi không
 
 
 def api_hang_doi_dung(d):
@@ -837,6 +833,7 @@ def api_hang_doi_dung(d):
     bỏ mọi video chưa lấy xong khỏi danh sách). Video đã "sẵn sàng" không bị đụng tới."""
     bo = bool(d.get("bo"))
     _HD["ngat"] = True
+    open(HD_TAM, "w", encoding="utf-8").write(time.strftime("%H:%M %d/%m"))   # ghi TRƯỚC khi tắt: không thì vòng nền lại gọi lấy video kế
     if _hd_dang_chay():
         p = _HD.get("p")
         may.dung_cay(p.pid if p is not None and p.poll() is None else may.pid_that(HANG_DOI + ".pid"))
@@ -846,10 +843,6 @@ def api_hang_doi_dung(d):
             time.sleep(0.25)
         else:
             return {"ok": False, "msg": "Chưa dừng được khâu lấy video — thử lại sau vài giây."}
-    if not bo:
-        open(HD_TAM, "w", encoding="utf-8").write(time.strftime("%H:%M %d/%m"))
-    elif os.path.exists(HD_TAM):
-        os.remove(HD_TAM)
     tam, xoa = os.path.join(LO, "_tai"), []
 
     def sua(muc):
@@ -874,6 +867,8 @@ def api_hang_doi_dung(d):
             n += 1
         return n
     n = hang_doi.sua(HANG_DOI, sua)
+    if bo and os.path.exists(HD_TAM):
+        os.remove(HD_TAM)
     giu = {m.get("lo") for m in hang_doi.doc(HANG_DOI)}
     for lo in xoa:                                         # thư mục video làm dở (chưa có chữ, chưa chạy gì) → bỏ, lần sau tạo lại sạch
         p = os.path.join(LO, lo)
@@ -890,6 +885,8 @@ def api_hang_doi_tiep(_d):
     if not any(m["trang_thai"] == "cho" for m in hang_doi.doc(HANG_DOI)):
         return {"ok": False, "msg": "Không còn video nào chờ lấy."}
     r = chay_nen("hang_doi", lam_hang_doi)
+    if r["ok"] and cai_dat_may()["tu_chay"]:
+        return {"ok": True, "msg": "Đã bắt đầu — máy làm xong video này mới lấy video kế tiếp."}
     return {"ok": True, "msg": "Đang lấy tiếp các video còn chờ." if r["ok"] else "Khâu lấy video đang chạy rồi."}
 
 
@@ -933,11 +930,11 @@ def api_chay_lo(d):
     if not d.get("giu_loi"):                               # bấm ▶ Chạy = làm lại cả video lỗi (30/11/2026: bấm Chạy mà dấu "AI hỏng 2 lần" còn đó
         api_thu_lai({"lo": ten})                           # nên máy bỏ qua ngay, người dùng tưởng Chạy không có tác dụng)
     may.dung_cay(may.pid_that(W + "/kiemtra/dc/pid_day_chuyen.txt"))   # dây chuyền cũ còn sót (bộ điều phối đã tắt) → bật lại cho sạch
-    with _khoa_chay:
+    with _khoa_chay, luot.xet_cho():
         dang = luot.dang_lam(tru=ten)
-        if len(dang) >= may.so_cung_luc():                 # đủ số video chạy cùng lúc (Cài đặt x1–x4) → chỉ xếp hàng, không bật tiến trình nào
+        if len(dang) + luot.dang_lay() >= may.so_cung_luc():   # đủ số video chạy cùng lúc (Cài đặt x1–x4) → chỉ xếp hàng, không bật tiến trình nào
             luot.xep(ten)
-            return {"ok": True, "msg": "Video %s đã xếp hàng — đang làm %s, tới lượt sẽ tự chạy." % (ten, dang[0])}
+            return {"ok": True, "msg": "Video %s đã xếp hàng — đang làm %s, tới lượt sẽ tự chạy." % (ten, dang[0] if dang else "video đang lấy về")}
         luot.bo_xep(ten)
         luot.bat(ten)
     return {"ok": True, "msg": "Đã bắt đầu chạy video %s (máy + AI). Đóng ứng dụng thì máy vẫn chạy tiếp." % ten}
@@ -1715,7 +1712,9 @@ def api_ai_luu(d):
             if "bat" in x:
                 cd[t]["bat"] = bool(x["bat"])
             if "model" in x:
-                cd[t]["model"] = str(x["model"]).strip()[:80]
+                cu = cd[t].get("model", ""); cd[t]["model"] = str(x["model"]).strip()[:80]
+                if cd[t]["model"] != cu:                   # đổi model: bỏ kết quả kiểm tra cũ, không thì trang vẫn hiện tên model cũ
+                    AI_KQ.pop(t, None)
             if x.get("effort") in nao.MUC_NO_LUC + ("",):
                 cd[t]["effort"] = x["effort"]
             if t == "gemini" and x.get("api_key"):          # khoá chỉ lưu trong cai-dat.json trên máy này; để trống = giữ khoá cũ
