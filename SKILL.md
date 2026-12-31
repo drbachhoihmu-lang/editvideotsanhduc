@@ -235,7 +235,7 @@ quyết, giấu đi là hại họ.
 
 - `references/troubleshooting.md` — danh mục lỗi đã gặp: triệu chứng, nguyên
   nhân thật, cách sửa. **Đọc trước khi tự chẩn đoán.**
-- `references/claude-lam.md` — ứng dụng dựng bản thô để Claude gắn phụ đề, tiếng hiệu ứng rồi báo lại ("làm các video đang chờ Claude").
+- `HUONG-DAN-CLAUDE-LAM-VIDEO.md` — ứng dụng dựng bản thô để Claude gắn phụ đề, tiếng hiệu ứng rồi báo lại ("làm các video đang chờ Claude").
 - `references/authoring.md` — quy ước viết thẻ chữ, ngắt dòng tiếng Việt,
   prompt b-roll, tiêu đề + hashtag.
 - `references/audio.md` — chuẩn âm lượng, khi nào khử nhiễu và khử thế nào,

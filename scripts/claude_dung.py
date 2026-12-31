@@ -21,7 +21,7 @@ Mỗi thẻ: "t" giây ước chừng, "khi" (nên có) mấy chữ thạc sĩ n
   follow / like
 icon: xem tên ở remotion/src/claude/Icon.tsx.
 """
-import hashlib, json, os, re, subprocess, sys, time
+import hashlib, json, os, re, shutil, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -210,7 +210,10 @@ def dinh(p):
     return _dinh[p]
 
 
-fonts = os.path.relpath(GOC + "/fonts", W).replace("\\", "/")
+try:
+    fonts = os.path.relpath(GOC + "/fonts", W).replace("\\", "/")   # ffmpeg hiểu sai dấu ":" của ổ đĩa nên phải dùng đường dẫn tương đối
+except ValueError:                                         # dữ liệu nằm ở ổ khác với app: chép phông sang cạnh video
+    shutil.copytree(GOC + "/fonts", OV + "/phong", dirs_exist_ok=True); fonts = "claude_ov/phong"
 # bản thô có chèn 3 khung ảnh bìa ở đầu (bia_vao_video) thì giữ nguyên 0,1 s đó
 BIA = 0.1 if C.get("bia_vao_video", may.cai_dat().get("bia_vao_video", False)) else 0.0
 inp = ["-i", SRC, "-i", MOV]
