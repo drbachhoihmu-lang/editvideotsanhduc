@@ -21,7 +21,7 @@ import may
 
 TEN = {"claude": "Claude", "codex": "GPT (Codex)", "gemini": "Gemini"}
 MAC_DINH = {"thu_tu": ["claude", "codex", "gemini"], "vai": {"bien_tap": [], "xem_lai": []}, "phut_toi_da": 45,
-            "claude": {"bat": True, "lenh": "", "model": "claude-opus-5-5", "effort": "high"},   # 9/12/2026: người dùng chọn Opus 5.5, nỗ lực cao
+            "claude": {"bat": True, "lenh": "", "model": "claude-opus-5-6", "effort": "medium"},   # 31/12/2026: người dùng chọn Opus 5.6, nỗ lực vừa
             "codex": {"bat": True, "lenh": "", "model": "", "effort": "high", "hop_cat": "workspace-write"},
             "gemini": {"bat": True, "lenh": "", "model": "", "effort": "high", "api_key": "", "dong_co": "tu_dong"}}
 MODEL_AGY = "gemini-4-neon-high"                             # model ứng dụng chọn cho agy khi ô model để trống (agy không cho biết model mặc định của nó)
@@ -236,7 +236,8 @@ def _chay(lenh, de_bai, cwd, env, log=None, gio=600, dung=None):
 
     def doc():
         for l in p.stdout:
-            ra.append(l)
+            if not l.startswith("[claude-code:"):           # dòng cảnh báo của CLI (vd model mới hơn CLI) không phải câu trả lời: lẫn vào là đọc JSON hỏng
+                ra.append(l)
             if f:
                 f.write(l)
             if "Authentication required" in l:               # agy chưa đăng nhập: nó sẽ ngồi chờ 60 giây — dừng luôn cho nhanh
