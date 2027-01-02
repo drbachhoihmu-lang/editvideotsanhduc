@@ -74,6 +74,10 @@ def tim(cum, ws, nghe):
         # chữ nào mang mốc của lần nói sau: thường là chính các chữ của lần đầu (bản chữ chỉ có một lần); nếu bản chữ đã ghi cả hai
         # lần mà đặt lần sau đè lên chỗ ngừng (MVI_3592 "và insulin và insulin") thì dời bản thứ hai, bản đầu nằm lại trong đoạn bỏ
         i0 = next(q for q, w in enumerate(ws) if w is cu[p])
+        # bản chữ có đủ hai lần mà GIỮA hai lần còn chữ khác -> hai câu khác nhau cùng mở bằng cụm đó, không phải nói lại
+        # (MVI_4232 "… trộn tinh bột nghệ vàng. Tinh bột nghệ đã lọc …": chữ "Tinh" sau bị Whisper kéo dài đè lên chỗ ngừng)
+        if any([tok(w["w"]) for w in ws[i0 + k + g:i0 + 2 * k + g]] == tm[:k] for g in (1, 2)):
+            continue
         hai = [tok(w["w"]) for w in ws[i0 + k:i0 + 2 * k]] == tm[:k]
         chu = ws[i0 + k:i0 + 2 * k] if hai else cu[p:p + k]
         moc, doi = [], []

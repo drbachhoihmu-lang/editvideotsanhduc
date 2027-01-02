@@ -35,7 +35,11 @@ def render(name, comp, props):
         # chi bo qua khi thoi luong file cu khop yeu cau (dur the doi sau khi doi moc cat -> phai render lai)
         have = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", dst],
                               capture_output=True, text=True).stdout.strip()
-        if have and abs(float(have) - float(props["durationSec"])) < 0.05:
+        # 02/01/2027 MVI_4247: sua tieu de ma do dai khong doi -> the cu (chu cu) van duoc dung lai. Nay nho ca noi dung the (<ten>.json canh file .mov);
+        # the cu chua co file .json: so gio sua voi overlays.json
+        ndung = json.dumps(props, ensure_ascii=False, sort_keys=True); nho = dst[:-4] + ".json"
+        khop = open(nho, encoding="utf-8").read() == ndung if os.path.exists(nho) else os.path.getmtime(dst) >= os.path.getmtime(cfg.W + "/overlays.json")
+        if have and khop and abs(float(have) - float(props["durationSec"])) < 0.05:
             print("bo qua", name, flush=True)
             return
         os.unlink(dst)
@@ -44,6 +48,7 @@ def render(name, comp, props):
            "--pixel-format=yuva444p10le", "--image-format=png", "--log=error",
            "--props=" + json.dumps(props, ensure_ascii=False)]
     subprocess.run(cmd, cwd=RM, check=True, shell=(os.name == "nt"))
+    open(dst[:-4] + ".json", "w", encoding="utf-8").write(json.dumps(props, ensure_ascii=False, sort_keys=True))
     print("xong", name, flush=True)
 
 

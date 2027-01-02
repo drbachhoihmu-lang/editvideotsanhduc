@@ -8,6 +8,7 @@ import numpy as np
 
 TEN = re.compile(r"\bTa[tzns]{1,2}[uo]u?[kc]i\b", re.I)
 LAY = set("từ dần chăm nhớ quên kháng đều mãi luôn ngày nhè hay xa lâu thường".split())
+SAI = {("dưỡng", "thức"): "thực", ("nội", "tàng"): "tạng"}
 VANG = "&H06FEED&"
 tok = lambda s: re.sub(r"\{[^}]*\}|[^\w]", "", s).lower()
 gio = lambda s: (lambda h, m, x: int(h) * 3600 + int(m) * 60 + float(x))(*s.split(":"))
@@ -39,6 +40,17 @@ def sach(dong, src):
             nhom += 1
         truoc = khoa
         ev.append({"i": i, "a": gio(p[1]), "b": gio(p[2]), "k": k, "w": khoa[k], "nhom": nhom})
+    for j in range(1, len(ev)):                              # cụm Whisper hay nghe sai
+        dung = SAI.get((ev[j - 1]["w"], ev[j]["w"]))
+        if not dung:
+            continue
+        for o in ev:
+            if o["nhom"] == ev[j]["nhom"]:
+                p = dong[o["i"]].split(",", 9); w = p[9].split(" "); v = w[ev[j]["k"]]; c = re.sub(r"\{[^}]*\}", "", v)
+                if tok(v) == ev[j]["w"]:
+                    w[ev[j]["k"]] = v.replace(c, c.upper().replace(ev[j]["w"].upper(), dung.upper()) if c.isupper() else c.lower().replace(ev[j]["w"], dung))
+                    p[9] = " ".join(w); dong[o["i"]] = ",".join(p)
+        log.append("'%s %s' -> '%s' @%.2f" % (ev[j - 1]["w"], ev[j]["w"], dung, ev[j]["a"])); ev[j]["w"] = dung
     bo = set()
     for j in range(len(ev) - 1):
         e, s = ev[j], ev[j + 1]

@@ -1240,8 +1240,8 @@ def api_may_luu(d):
 
 
 # ------------------------------------------------------------------ chỉnh màu tổng thể (bước "Chỉnh màu" của dây chuyền — scripts/chinh_mau.py)
-MAU_MAC_DINH = {"bat": True, "sang": 4, "tuong_phan": 14, "suc_song": 12, "nhiet": -14, "trang": 70, "vung_toi": 70, "cay": 55,   # "Trắng hồng" — người dùng chọn 30/12/2026
-                "mat_bat": True, "mat_hong": 50, "mat_am": -16, "mat_sang": 8}                            # chỉnh riêng da mặt (5/12/2026)
+MAU_MAC_DINH = {"bat": True, "sang": 4, "tuong_phan": 14, "suc_song": 12, "nhiet": -8, "trang": 45, "vung_toi": 70, "cay": 55,   # "Màu số 4" bớt hồng — người dùng chọn 02/01/2027
+                "mat_bat": True, "mat_hong": -15, "mat_am": 4, "mat_sang": 8}                            # chỉnh riêng da mặt (5/12/2026)
 KHOANG_MAU = {"sang": (-100, 100), "tuong_phan": (-100, 100), "suc_song": (-100, 100), "nhiet": (-100, 100), "trang": (0, 100), "vung_toi": (0, 100), "cay": (0, 100),
               "mat_hong": (-100, 100), "mat_am": (-100, 100), "mat_sang": (-100, 100)}
 
