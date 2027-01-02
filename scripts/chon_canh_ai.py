@@ -92,7 +92,10 @@ def main():
             s["clip"] = ""                                 # AI đã chê cả 3 cảnh gần nhất: không dùng cảnh tạm
             s["goi_y"] = [{"so": str(x["so"]), "tk": x["tk"], "ten": x["ten"], "mo_ta": x["mo_ta"], "diem": round(x["d"], 2)} for x in uv]
         s["khop_xong"] = s["ai_chon_xong"] = True
-    json.dump(bt, open(p + ".tam", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    # Trong lúc hỏi AI, bước máy kiểm (va_tu.py) có thể đã đánh dấu "da_ap" vào file này: đọc lại, chỉ thay phần cảnh
+    # (31/12/2026, MVI_4158: ghi đè bản cũ làm mất dấu, lúc dựng vá chữ lần hai nên báo lỗi)
+    moi = json.load(open(p, encoding="utf-8")); moi["slots"] = bt["slots"]
+    json.dump(moi, open(p + ".tam", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     os.replace(p + ".tam", p)
     print("clip%d: %d khe — %d khe dùng cảnh có sẵn (AI chọn trong 3), %d khe không có cảnh hợp (ghi vào kho để tạo sau)" % (n, len(uv_cua), dung, thieu))
 
