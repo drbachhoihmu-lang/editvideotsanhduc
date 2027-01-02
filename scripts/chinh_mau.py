@@ -19,9 +19,9 @@ import cv2
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-MAC_DINH = {"bat": True, "sang": 4, "tuong_phan": 14, "suc_song": 12, "nhiet": -8, "trang": 45, "vung_toi": 70, "cay": 55,   # "Màu số 4" bớt hồng — người dùng chọn 02/01/2027
+MAC_DINH = {"bat": True, "sang": 12, "tuong_phan": 8, "suc_song": 20, "nhiet": 0, "trang": 30, "vung_toi": 0, "cay": 0,   # màu người dùng chọn 02/01/2027 sau khi so hai bản MVI_4158 với "Màu số 4"
             # CHỈNH DA MẶT (5/12/2026, người dùng: "mặt nhợt nhạt quá"): chỉ vùng mặt + cổ, chỉ các điểm có màu da.
-            "mat_bat": True, "mat_hong": -15, "mat_am": 4, "mat_sang": 8}
+            "mat_bat": True, "mat_hong": 50, "mat_am": 15, "mat_sang": 0}
 MAT_O = ("mat_hong", "mat_am", "mat_sang")
 
 
@@ -213,7 +213,7 @@ def ve_chuan(rgb):
     return np.clip(cv2.cvtColor(lab.astype(np.float32), cv2.COLOR_LAB2RGB), 0, 1)
 
 
-# Đường cong nâng vùng tối ở mức 70 (mặc định): luôn dốc lên (độ dốc nhỏ nhất ~0,7) để áo, tay, mặt không bị bệt mất khối
+# Đường cong nâng vùng tối ở mức 70: luôn dốc lên (độ dốc nhỏ nhất ~0,7) để áo, tay, mặt không bị bệt mất khối
 TOI_VAO, TOI_RA = (0, 7, 11, 18, 35, 50, 65, 80, 100), (0, 12.7, 20, 32, 52, 63, 74, 85, 100)
 TOI_MAT = 0.35      # da mặt chỉ nhận chừng này phần nâng vùng tối: giữ bóng đổ, sống mũi, gò má
 
