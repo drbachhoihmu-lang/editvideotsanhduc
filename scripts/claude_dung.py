@@ -33,6 +33,7 @@ import vnwrap   # noqa: E402
 def nhe_may():
     """Chừa máy cho người dùng (30/12/2026 bị báo CPU 100 %): ưu tiên thấp, chỉ dùng khoảng 60 % số luồng; tiến trình con theo luôn."""
     if os.name != "nt":
+        os.nice(10)                                        # Mac không ghim được số luồng, chỉ hạ ưu tiên
         return
     import ctypes
     k = ctypes.windll.kernel32; k.GetCurrentProcess.restype = ctypes.c_void_p

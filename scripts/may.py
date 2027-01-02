@@ -70,7 +70,10 @@ DESKTOP = duong("~/Desktop")
 GIAO = duong(_cd.get("thu_muc_giao") or DESKTOP)             # nơi đặt thư mục "Video Thac si Anh Duc - LO …"
 # python: Windows dùng một python cho mọi việc; máy Mac cũ có 3 venv riêng (chính / mlx-whisper / Ghép video Flow)
 PY = _co(HOME + "/.venv/bin/python", sys.executable)
-PY_WHISPER = _co(HOME + "/.venv-mlx/bin/python", PY)
+PY_WHISPER = PY if WIN else _co(HOME + "/.venv-mlx/bin/python", _co(_mac + "/.venv-mlx/bin/python", PY))   # Mac: nghe bằng GPU Apple; dữ liệu dời chỗ vẫn tìm thấy
+# nén video trung gian bằng card đồ hoạ: NVIDIA (Windows) / chip Apple (Mac, q 85 ≈ crf 14 của libx264); nơi gọi thử trước, không được thì libx264
+NEN_GPU = (["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "constqp", "-qp", "15", "-pix_fmt", "yuv420p"] if sys.platform != "darwin" else
+           ["-c:v", "h264_videotoolbox", "-q:v", "85", "-pix_fmt", "yuv420p"])
 PY_GOOGLE = PY if WIN else _co(os.path.expanduser("~/bachoiAI/GetLinktoText/venv/bin/python"), PY)
 for _d in (HOME, LO, BROLL_DIR, NHAC + "/kho/prep", GOOGLE):
     os.makedirs(_d, exist_ok=True)
@@ -227,8 +230,18 @@ def pid_that(p):
     Windows cấp lại số pid cũ cho chương trình khác: 3/12/2026 MVI_3957 đã dừng từ lâu vẫn bị coi là "đang chạy" vì pid cũ của nó
     trùng một chương trình lạ — và lệnh Dừng có thể tắt nhầm chương trình đó."""
     pid = doc_pid(p)
-    if not pid or not WIN:
-        return pid
+    if not pid:
+        return 0
+    if not WIN:                                              # Mac cũng cấp lại số pid (sau 99.999 hoặc khởi động lại máy)
+        if not tien_trinh_song(pid):
+            return 0
+        r = subprocess.run(["ps", "-o", "etime=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()   # đã chạy [[ngày-]giờ:]phút:giây
+        try:
+            ngay, gio = r.split("-") if "-" in r else (0, r)
+            giay = int(ngay) * 86400 + sum(int(x) * 60 ** i for i, x in enumerate(reversed(gio.split(":"))))
+            return pid if time.time() - giay <= os.path.getmtime(p) + 3 else 0
+        except (OSError, ValueError):
+            return 0
     import ctypes
     from ctypes import wintypes
     k = ctypes.windll.kernel32
@@ -270,6 +283,32 @@ def tien_trinh_song(pid):
         return False
 
 
+def _bao_cay(pid, *tin):
+    """Mac: gửi tín hiệu cho `pid` cùng mọi tiến trình con cháu, cha trước con sau. KHÔNG gửi cho cả nhóm khi `pid` chỉ là một thành viên:
+    nhóm đó có cả tiến trình đang ra lệnh (31/12/2026: AI quá giờ → bộ điều phối tự tắt chính nó, huỷ đăng nhập AI → tắt cả ứng dụng)."""
+    con = {}
+    for l in subprocess.run(["ps", "-axo", "pid=,ppid=,command="], capture_output=True, text=True, errors="replace").stdout.splitlines():
+        c, cha, lenh = (l.split(None, 2) + [""])[:3]
+        if "/dieu_phoi.py" not in lenh and "/chuan_bi_lo.py" not in lenh:   # video KHÁC do video này gọi khi nhường lượt: không đụng tới
+            con.setdefault(int(cha), []).append(int(c))
+    cay = [pid]
+    for p in cay:
+        cay += con.get(p, [])
+    truong_nhom = os.getpgid(pid) == pid != os.getpgrp()     # đứng đầu nhóm riêng: gửi cả nhóm để không sót con đã mất cha
+    for t in tin:
+        for p in cay:
+            try:
+                os.kill(p, t)
+            except OSError:
+                pass
+        if truong_nhom:
+            try:
+                os.killpg(pid, t)
+            except OSError:
+                pass
+    return len(cay)
+
+
 def dung_cay(pid):
     """Dừng một tiến trình cùng mọi tiến trình con của nó."""
     if not tien_trinh_song(pid):
@@ -278,10 +317,7 @@ def dung_cay(pid):
         subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, creationflags=KHONG_CUA_SO)
     else:
         import signal
-        try:
-            os.killpg(os.getpgid(pid), signal.SIGTERM)
-        except OSError:
-            os.kill(pid, signal.SIGTERM)
+        _bao_cay(pid, signal.SIGTERM, signal.SIGCONT)        # SIGCONT: đang tạm dừng thì phải đánh thức nó mới nhận lệnh tắt
 
 
 def ngung_cay(pid, tiep=False):
@@ -291,12 +327,7 @@ def ngung_cay(pid, tiep=False):
         return 0
     if not WIN:
         import signal
-        tin = signal.SIGCONT if tiep else signal.SIGSTOP
-        try:
-            os.killpg(os.getpgid(pid), tin)
-        except OSError:
-            os.kill(pid, tin)
-        return 1
+        return _bao_cay(pid, signal.SIGCONT if tiep else signal.SIGSTOP)
     import ctypes
     from ctypes import wintypes
     k, nt = ctypes.windll.kernel32, ctypes.windll.ntdll

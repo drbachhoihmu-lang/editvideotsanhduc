@@ -4,7 +4,7 @@ Dung: python kiemtra.py [thu_muc_remotion] [thu_muc_sfx]
 In tung muc DAT / THIEU kem cach sua. Khong sua gi tren may.
 """
 import importlib, os, shutil, subprocess, sys
-import may  # noqa: F401 - UTF-8 cho Windows (phai truoc moi lenh in)
+import may  # UTF-8 cho Windows (phai truoc moi lenh in)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
@@ -19,7 +19,7 @@ def bao(ok, ten, sua=""):
 
 print("== Phan mem")
 ff = shutil.which("ffmpeg")
-bao(bool(ff), "ffmpeg", "cai ffmpeg ban full: winget install Gyan.FFmpeg")
+bao(bool(ff), "ffmpeg", "cai ffmpeg ban full: winget install Gyan.FFmpeg" if may.WIN else "cai ffmpeg ban full (co libass, zscale) - xem SETUP.md")
 if ff:
     flt = subprocess.run(["ffmpeg", "-hide_banner", "-filters"], capture_output=True, text=True).stdout
     enc = subprocess.run(["ffmpeg", "-hide_banner", "-encoders"], capture_output=True, text=True).stdout
@@ -31,7 +31,7 @@ bao(bool(shutil.which("ffprobe")), "ffprobe")
 bao(sys.version_info >= (3, 10), "Python >= 3.10 (dang %s)" % sys.version.split()[0])
 bao(bool(shutil.which("node")), "Node.js", "cai Node 18+ tu nodejs.org")
 gb = r"C:\Program Files\Git\bin\bash.exe"
-bao(os.path.exists(gb) or bool(shutil.which("bash")), "Git Bash", "cai Git for Windows")
+bao(os.path.exists(gb) or bool(shutil.which("bash")), "Git Bash" if may.WIN else "bash", "cai Git for Windows")
 
 print("== Thu vien Python")
 for m, pip in (("numpy", "numpy"), ("PIL", "pillow"), ("faster_whisper", "faster-whisper"), ("cv2", "opencv-python"),
@@ -44,7 +44,8 @@ for m, pip in (("numpy", "numpy"), ("PIL", "pillow"), ("faster_whisper", "faster
 try:
     import ctranslate2
     n = ctranslate2.get_cuda_device_count()
-    print("  ...   GPU cho nhan giong: %s" % ("co (%d)" % n if n else "khong -> chay CPU, cham hon"))
+    mlx = not may.WIN and not subprocess.run([may.PY_WHISPER, "-c", "import mlx_whisper"], capture_output=True).returncode
+    print("  ...   GPU cho nhan giong: %s" % ("co (%d)" % n if n else "co (chip Apple)" if mlx else "khong -> chay CPU, cham hon"))
 except Exception:
     pass
 

@@ -153,6 +153,8 @@ def lenh_dang_xuat(ten, cd=None):
         return _goi(p) + ["logout"]
     if la_agy(p) and may.WIN:   # agy không có lệnh đăng xuất ngoài chế độ gõ tay: xoá mục đăng nhập của nó trong Windows
         return ["cmdkey", "/delete:" + AGY_KHOA]
+    if la_agy(p) and sys.platform == "darwin":               # Mac: cùng mục đó nằm trong Chùm khoá (Keychain)
+        return ["security", "delete-generic-password", "-s", AGY_KHOA.split(":")[0], "-a", AGY_KHOA.split(":")[1]]
     return None
 
 

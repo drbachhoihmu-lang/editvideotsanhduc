@@ -178,20 +178,20 @@ _MA = {}
 
 
 def ma_hoa():
-    """Tham số nén video trung gian: card NVIDIA (h264_nvenc, chất lượng cố định cao) nếu dùng được — CPU để dành cho việc dò mặt;
+    """Tham số nén video trung gian: card đồ hoạ (may.NEN_GPU, chất lượng cố định cao) nếu dùng được — CPU để dành cho việc dò mặt;
     không có card / lỗi thì libx264 như cũ. cai-dat.json "nen_gpu": false để ép dùng CPU."""
     if "x" not in _MA:
         _MA["x"] = ["-c:v", "libx264", "-preset", "medium", "-crf", "14", "-pix_fmt", "yuv420p"]
         if os.environ.get("DSV_LAMDEP_CON"):                 # đoạn con chạy song song: nén bằng CPU, ít luồng (card chỉ cho vài phiên nén cùng lúc)
             _MA["x"] = ["-threads", "2"] + _MA["x"]
-            return _MA["x"]
+            if sys.platform != "darwin":                     # chip Apple nén được nhiều phiên cùng lúc nên đoạn con vẫn dùng
+                return _MA["x"]
         try:
             sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
             import may
-            bat = may.cai_dat().get("nen_gpu", True)
+            bat, nv = may.cai_dat().get("nen_gpu", True), may.NEN_GPU
         except Exception:                                    # noqa: BLE001
-            bat = True
-        nv = ["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "constqp", "-qp", "15", "-pix_fmt", "yuv420p"]
+            bat, nv = False, []
         if bat and not subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=640x360:d=0.2:r=30"] + nv + ["-f", "null", "-"],
                                       capture_output=True).returncode:
             _MA["x"] = nv
@@ -458,7 +458,7 @@ def run(src, dst, khop=None, doan=None):
         os.remove(os.path.join(thu_muc, bang))
     if enc.returncode:
         sys.exit("ffmpeg loi %d" % enc.returncode)
-    print("xong %s (%d khung, nen bang %s)" % (dst, ghi, "card do hoa" if "h264_nvenc" in ma else "CPU"), flush=True)
+    print("xong %s (%d khung, nen bang %s)" % (dst, ghi, "card do hoa" if "libx264" not in ma else "CPU"), flush=True)
 
 
 def so_luong():

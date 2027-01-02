@@ -11,7 +11,7 @@ loại cửa sổ lệnh (không cần đặt biến môi trường, không cầ
 Chỉ chạy script nằm trong thư mục scripts/ của bộ công cụ.
 """
 import os, re, subprocess, sys
-import may  # noqa: F401
+import may
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if len(sys.argv) < 3 or not re.fullmatch(r"\w+\.py", sys.argv[2]) or not os.path.exists(os.path.join(HERE, sys.argv[2])):
@@ -19,4 +19,5 @@ if len(sys.argv) < 3 or not re.fullmatch(r"\w+\.py", sys.argv[2]) or not os.path
 lo = os.path.abspath(sys.argv[1])
 if not os.path.exists(lo + "/config.json"):
     sys.exit("Không thấy config.json trong %s" % lo)
-sys.exit(subprocess.call([sys.executable, os.path.join(HERE, sys.argv[2])] + sys.argv[3:], cwd=lo, env=dict(os.environ, DSV_BATCH=lo)))
+py = may.PY_WHISPER if sys.argv[2] == "nghe_lai.py" else sys.executable   # Mac: nghe lại bằng GPU Apple nằm ở môi trường Python riêng
+sys.exit(subprocess.call([py, os.path.join(HERE, sys.argv[2])] + sys.argv[3:], cwd=lo, env=dict(os.environ, DSV_BATCH=lo)))

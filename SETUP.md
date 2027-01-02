@@ -1,4 +1,6 @@
-# Cài đặt ứng dụng Dựng video Anh Đức (Windows)
+# Cài đặt ứng dụng Dựng video Anh Đức (Windows và Mac)
+
+Một bộ code chạy cho cả hai: `scripts/may.py` tự nhận máy đang chạy. Mục 1–6 viết theo Windows; máy Mac xem thêm mục 7.
 
 Bản độc lập: mở bằng biểu tượng Desktop, AI gọi qua CLI. Cách dùng hằng ngày: `HUONG-DAN-SU-DUNG.md`.
 
@@ -52,3 +54,33 @@ Xem `HUONG-DAN-GOOGLE.md`.
 - Dữ liệu (lô, nhạc, bảng chữ kho cảnh, đăng nhập Google) ở `du-lieu/`; cài đặt riêng của máy ở `cai-dat.json`. Cả hai không lên GitHub.
 - Đổi nơi để dữ liệu sang ổ khác: ghi `"du_lieu": "D:/dung-video"` vào `cai-dat.json` trước khi làm lô đầu tiên.
 - `SKILL.md` là quy trình gốc (viết cho lúc còn điều khiển bằng chat trên máy Mac); ứng dụng làm đúng các bước đó qua `scripts/dieu_phoi.py`.
+
+## 7. Máy Mac (chip Apple)
+
+Cần Homebrew, `uv`, Node.js 18+ và ffmpeg bản có libass + zscale (thiếu thì lệnh kiểm tra ở dưới báo). Mở Terminal ở thư mục gốc:
+
+```bash
+uv venv -p 3.12 .venv && uv pip install -p .venv/bin/python -r requirements.txt
+```
+
+```bash
+cd remotion && npm install
+```
+
+Nghe giọng bằng chip đồ hoạ Apple (nhanh, nhẹ CPU; không cài thì tự chạy CPU). Để riêng vì thư viện này đòi phiên bản khác với phần còn lại:
+
+```bash
+uv venv -p 3.11 du-lieu/.venv-mlx && uv pip install -p du-lieu/.venv-mlx/bin/python mlx-whisper
+```
+
+Kiểm tra máy, rồi mở ứng dụng:
+
+```bash
+.venv/bin/python scripts/kiemtra.py remotion sfx-anhduc
+```
+
+```bash
+zsh app/mo_app.sh
+```
+
+Khác Windows: nén video trung gian bằng chip Apple thay card NVIDIA, phụ đề kiểu cũ dùng phông Be Vietnam Pro Black (cài vào máy) thay Segoe UI Black.

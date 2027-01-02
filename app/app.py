@@ -1524,9 +1524,12 @@ _MA_GOOGLE = re.compile(r"4/[\w-]{20,300}")                  # dạng mã đăng
 
 
 def _bang_tam():
-    """Chữ đang nằm trong bộ nhớ tạm (clipboard) của Windows; không đọc được → ""."""
+    """Chữ đang nằm trong bộ nhớ tạm (clipboard); không đọc được → ""."""
     if not may.WIN:
-        return ""
+        try:
+            return subprocess.run(["pbpaste"], capture_output=True, text=True, timeout=3).stdout[:1000]
+        except (OSError, subprocess.SubprocessError):
+            return ""
     import ctypes
     u, k = ctypes.windll.user32, ctypes.windll.kernel32
     u.GetClipboardData.restype = k.GlobalLock.restype = ctypes.c_void_p
@@ -1559,7 +1562,7 @@ def _gui_ma(ten, ma):
             if r.returncode:
                 return False
         else:
-            x["p"].stdin.write(ma + "\n"); x["p"].stdin.flush()
+            x["vao"].write(ma + "\n"); x["vao"].flush()
         x["da_gui"] = True; _dem.pop("ai", None)
         return True
     except (OSError, ValueError, subprocess.SubprocessError):
@@ -1578,7 +1581,7 @@ def ai_dang_nhap(ghi, ten, doi):
             subprocess.run(lx, capture_output=True, stdin=subprocess.DEVNULL, env=env, creationflags=may.KHONG_CUA_SO, timeout=60)
         AI_KQ.pop(ten, None); _dem.pop("ai", None)
         ghi("Đã đăng xuất tài khoản %s cũ trên máy này." % nhan)
-    lenh = nao.lenh_dang_nhap(ten, cd); tep = None
+    lenh = nao.lenh_dang_nhap(ten, cd); tep = vao = None
     if ten == "gemini" and may.WIN:
         # agy bỏ qua mã đưa qua ống: cho nó một cửa sổ lệnh riêng nhưng ẨN (đọc mã từ đó), chữ nó in ra thì ghi vào tệp tạm để ứng dụng đọc
         tep = os.path.join(tempfile.gettempdir(), "dsv_dang_nhap_%d.txt" % os.getpid()); open(tep, "w").close()
@@ -1588,9 +1591,15 @@ def ai_dang_nhap(ghi, ten, doi):
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, cwd=os.path.expanduser("~"),
                              creationflags=subprocess.CREATE_NEW_CONSOLE, startupinfo=an)
     else:
-        p = subprocess.Popen(lenh, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        dau_vao = subprocess.PIPE
+        if ten == "gemini":                                  # Mac: agy cũng chỉ nhận mã "gõ" từ cửa sổ lệnh → cho nó một cửa sổ lệnh giả (pty)
+            import pty
+            chu, dau_vao = pty.openpty(); vao = os.fdopen(chu, "w")
+        p = subprocess.Popen(lenh, stdin=dau_vao, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                              encoding="utf-8", errors="replace", env=env, cwd=os.path.expanduser("~"), creationflags=may.KHONG_CUA_SO)
-    AI_DN[ten] = {"url": "", "p": p, "han": 0, "da_gui": False, "console": bool(tep)}; _dem.pop("ai", None)
+        if vao:
+            os.close(dau_vao)
+    AI_DN[ten] = {"url": "", "p": p, "han": 0, "da_gui": False, "console": bool(tep), "vao": vao or p.stdin}; _dem.pop("ai", None)
 
     def dong():
         if not tep:
@@ -1637,6 +1646,8 @@ def ai_dang_nhap(ghi, ten, doi):
     if qua_gio:
         may.dung_cay(p.pid)
     t.join(5); AI_DN.pop(ten, None); _dem.pop("ai", None)
+    if vao:
+        vao.close()
     if tep:
         try:
             os.remove(tep)
@@ -1773,15 +1784,8 @@ def api_mo(d):
 
 
 def api_bang_tam(_d):
-    """Nút "Dán" cạnh ô link Drive: trả chữ đang nằm trong bộ nhớ tạm (Windows đọc qua _bang_tam, macOS qua pbpaste)."""
-    if may.WIN:
-        chu = _bang_tam()
-    else:
-        try:
-            chu = subprocess.run(["pbpaste"], capture_output=True, text=True, timeout=3).stdout[:1000]
-        except (OSError, subprocess.SubprocessError):
-            chu = ""
-    chu = chu.strip()
+    """Nút "Dán" cạnh ô link Drive: trả chữ đang nằm trong bộ nhớ tạm."""
+    chu = _bang_tam().strip()
     if not chu:
         return {"ok": False, "msg": "Bộ nhớ tạm đang trống — hãy sao chép link Drive trước."}
     return {"ok": True, "chu": chu}

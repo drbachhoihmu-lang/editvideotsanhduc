@@ -5,7 +5,7 @@ Người dùng chọn bỏ dò khuôn mặt (quá nặng: ~0,13–0,4 giây mỗ
 cai-dat.json mục "lam_dep"): sang (độ sáng), tuong_phan, suc_song (độ rực), nhiet (âm = lạnh, dương = ấm) — đều -100…100, 0 = không đổi.
 Thêm 30/12/2026: vung_toi (nâng riêng vùng tối), cay (lá cây tươi hơn), 0…100. Mặc định khớp theo video mẫu 1230.mp4.
 
-Cách làm: gói 4 thông số thành một bảng màu 3D (.cube), ffmpeg áp bảng màu lên cả video rồi nén bằng card đồ hoạ (h264_nvenc; không có
+Cách làm: gói 4 thông số thành một bảng màu 3D (.cube), ffmpeg áp bảng màu lên cả video rồi nén bằng card đồ hoạ (NVIDIA / chip Apple; không có
 thì libx264). Không xử lý từng khung bằng Python nên chỉ mất khoảng thời gian nén video.
 
 Dùng:
@@ -207,13 +207,12 @@ def chinh(L, A, B, toi=1.0):
 
 
 def ma_hoa():
-    """Nén bằng card NVIDIA nếu dùng được (cai-dat.json "nen_gpu": false để ép CPU), không thì libx264 chất lượng cao như cũ."""
+    """Nén bằng card đồ hoạ (may.NEN_GPU) nếu dùng được (cai-dat.json "nen_gpu": false để ép CPU), không thì libx264 chất lượng cao như cũ."""
     try:
         import may
-        bat = may.cai_dat().get("nen_gpu", True)
+        bat, nv = may.cai_dat().get("nen_gpu", True), may.NEN_GPU
     except Exception:                                        # noqa: BLE001
-        bat = True
-    nv = ["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "constqp", "-qp", "15", "-pix_fmt", "yuv420p"]
+        bat, nv = False, []
     if bat and not subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=640x360:d=0.2:r=30"] + nv + ["-f", "null", "-"],
                                   capture_output=True).returncode:
         return nv
@@ -336,7 +335,7 @@ def run(src, dst):
     nr = probe(dst)[2]
     if nv and nr and nv != nr:
         sys.exit("so khung lech: vao %d, ra %d" % (nv, nr))
-    print("xong %s (%d khung, %.0f giay, nen bang %s%s)" % (dst, nr, time.time() - t0, "card do hoa" if "h264_nvenc" in ma else "CPU",
+    print("xong %s (%d khung, %.0f giay, nen bang %s%s)" % (dst, nr, time.time() - t0, "card do hoa" if "libx264" not in ma else "CPU",
                                                           ", co chinh da mat" if hop is not None else ""), flush=True)
 
 
