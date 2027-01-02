@@ -19,9 +19,9 @@ import cv2
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-MAC_DINH = {"bat": True, "sang": 4, "tuong_phan": 14, "suc_song": 12, "nhiet": -14, "trang": 70, "vung_toi": 70, "cay": 55,   # "Trắng hồng" — người dùng chọn 30/12/2026
+MAC_DINH = {"bat": True, "sang": 4, "tuong_phan": 14, "suc_song": 12, "nhiet": -8, "trang": 45, "vung_toi": 70, "cay": 55,   # "Màu số 4" bớt hồng — người dùng chọn 02/01/2027
             # CHỈNH DA MẶT (5/12/2026, người dùng: "mặt nhợt nhạt quá"): chỉ vùng mặt + cổ, chỉ các điểm có màu da.
-            "mat_bat": True, "mat_hong": 50, "mat_am": -16, "mat_sang": 8}
+            "mat_bat": True, "mat_hong": -15, "mat_am": 4, "mat_sang": 8}
 MAT_O = ("mat_hong", "mat_am", "mat_sang")
 
 
@@ -172,6 +172,47 @@ def theo_mat(src, W, H, n, fps):
     return np.stack([np.interp(t, x, a[:, k]) for k in range(4)], 1)
 
 
+# ------------------------------------------------------------------ đưa mọi video về cùng một nền màu trước khi chỉnh
+# 02/01/2027: người dùng chọn màu trên ảnh của MVI_4239/4236 nhưng video MVI_4250 ra tối và vàng hơn hẳn ("làm ra video lại khác màu số 4"): cùng thông số,
+# mà hình quay của MVI_4243–4252 tối hơn (da L 52 so với 60) và vàng hơn. Đo màu da của từng video rồi kéo về mức chuẩn này TRƯỚC khi áp thông số.
+DA_CHUAN = (60.0, 23.0, 22.0)                                # Lab của da trong hình chưa chỉnh: trung bình MVI_4239 và MVI_4236
+CAN = []                                                     # [mũ độ sáng, bù a*, bù b*] của video đang làm; rỗng = không bù
+
+
+def do_can(src, W, H, nv, fps):
+    """Đo màu da ở 5 chỗ trong video → đặt CAN. Không thấy mặt → không bù. Mức bù có chặn để một lần đo lệch không làm hỏng màu."""
+    CAN.clear()
+    dai = (nv / fps) if nv and fps else 0
+    do = []
+    for k in (0.15, 0.3, 0.5, 0.7, 0.85):
+        f = grab(src, "%.2f" % (dai * k), W, H)
+        hop = do_mat(f)
+        if hop is None:
+            continue
+        x0, y0, c = vung_mat(hop, W, H)                     # ô quanh mặt gồm cả cổ: riêng khuôn mặt thì bên sáng bên tối làm số đo lệch
+        x = f[y0:y0 + c, x0:x0 + c].astype(np.float32) / 255.0
+        m = do_da(x) > 0.6
+        if m.sum() > 500:
+            do.append(cv2.cvtColor(np.ascontiguousarray(x), cv2.COLOR_RGB2LAB)[m].mean(0))
+    if len(do) < 2:
+        print("dua ve mau chuan: khong du khung thay mat -> khong bu", flush=True); return
+    L, A, B = np.median(do, 0)
+    # bù 70 % độ sáng, 40 % sắc hồng: bù hết thì áo sáng bị cháy và ngả hồng (MVI_4243)
+    CAN.extend([float(np.clip(1.0 + 0.7 * (np.log(DA_CHUAN[0] / 100.0) / np.log(L / 100.0) - 1.0), 0.75, 1.2)),
+                float(np.clip(0.4 * (DA_CHUAN[1] - A), -2, 2)), float(np.clip(DA_CHUAN[2] - B, -5, 5))])
+    print("dua ve mau chuan: da %.1f %.1f %.1f -> bu sang mu %.3f, a %+.1f, b %+.1f" % ((L, A, B) + tuple(CAN)), flush=True)
+
+
+def ve_chuan(rgb):
+    """Áp mức bù CAN lên ảnh float 0…1 (màu đen giữ nguyên là đen)."""
+    if not CAN:
+        return rgb
+    lab = cv2.cvtColor(np.ascontiguousarray(rgb, dtype=np.float32), cv2.COLOR_RGB2LAB)
+    L = lab[..., 0]; w = _muot(L, 3.0, 30.0)
+    lab = np.stack([100.0 * np.clip(L / 100.0, 0, 1) ** CAN[0], lab[..., 1] + CAN[1] * w, lab[..., 2] + CAN[2] * w], -1)
+    return np.clip(cv2.cvtColor(lab.astype(np.float32), cv2.COLOR_LAB2RGB), 0, 1)
+
+
 # Đường cong nâng vùng tối ở mức 70 (mặc định): luôn dốc lên (độ dốc nhỏ nhất ~0,7) để áo, tay, mặt không bị bệt mất khối
 TOI_VAO, TOI_RA = (0, 7, 11, 18, 35, 50, 65, 80, 100), (0, 12.7, 20, 32, 52, 63, 74, 85, 100)
 TOI_MAT = 0.35      # da mặt chỉ nhận chừng này phần nâng vùng tối: giữ bóng đổ, sống mũi, gò má
@@ -252,7 +293,7 @@ def vung_mat(hop, W, H):
 def ap_khung(f, hop):
     """Một khung hình rgb uint8 sau khi chỉnh: cả khung theo thông số chung, riêng vùng mặt (hộp `hop`) theo thông số da mặt."""
     H, W = f.shape[:2]
-    x = f.astype(np.float32) / 255.0
+    x = ve_chuan(f.astype(np.float32) / 255.0)
     g = nen_f(x)
     if co_mat() and hop is not None:
         na = cv2.resize(ve_na(hop, W, H), (W, H), interpolation=cv2.INTER_LINEAR).astype(np.float32)[..., None] / 255.0
@@ -261,7 +302,12 @@ def ap_khung(f, hop):
 
 
 def preview(src, dst, times):
-    W, H = probe(src)[:2]
+    W, H, nv, fps = probe(src)
+    if T["bat"]:
+        try:
+            do_can(src, W, H, nv, fps)
+        except Exception as e:                              # noqa: BLE001
+            print("do mau da loi (%s) -> khong bu" % str(e)[:120], flush=True)
     rows, day = [], []
     for t in times:
         f = grab(src, t, W, H)
@@ -295,6 +341,11 @@ def run(src, dst):
     if not co_chinh() and hop is None:                      # tắt / mọi thông số = 0: giữ nguyên hình đã cân màu
         shutil.copyfile(src, dst + ".part"); os.replace(dst + ".part", dst)
         print("chinh mau dang TAT (hoac moi thong so = 0) -> giu nguyen hinh: %s" % dst, flush=True); return
+    if hop is not None:                                     # có mặt thì mới đo được màu da để đưa về màu chuẩn
+        try:
+            do_can(src, W, H, nv, fps)
+        except Exception as e:                              # noqa: BLE001
+            CAN.clear(); print("do mau da loi (%s) -> khong bu" % str(e)[:120], flush=True)
     thu_muc = os.path.dirname(dst)
     bang = "chinh_mau_%d.cube" % os.getpid()                 # đặt cạnh file ra, gọi bằng tên trần (khỏi thoát ký tự đường dẫn Windows trong bộ lọc)
     bang_mat = "chinh_mat_%d.cube" % os.getpid()
@@ -302,7 +353,7 @@ def run(src, dst):
     ma = ma_hoa()
     ra = os.path.basename(dst) + ".part.mp4"
     try:
-        ghi_bang(os.path.join(thu_muc, bang), nen_f)
+        ghi_bang(os.path.join(thu_muc, bang), lambda x: nen_f(ve_chuan(x)))
         if hop is None:
             r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", src, "-map", "0:v:0", "-map", "0:a?", "-vf", "lut3d=%s:interp=tetrahedral" % bang]
                                + ma + ["-c:a", "copy", "-movflags", "+faststart", ra], cwd=thu_muc, capture_output=True, text=True)
@@ -310,7 +361,7 @@ def run(src, dst):
                 sys.exit("ffmpeg loi: %s" % r.stderr[-400:])
         else:
             # Hai bảng màu (cả khung / dành cho mặt) áp lên cùng video, trộn theo mặt nạ vùng mặt do Python vẽ (cỡ nhỏ) đưa vào qua ống.
-            ghi_bang(os.path.join(thu_muc, bang_mat), mat_f)
+            ghi_bang(os.path.join(thu_muc, bang_mat), lambda x: mat_f(ve_chuan(x)))
             nw, nh = ve_na(None, W, H).shape[::-1]
             loc = ("[0:v]split[a][b];[a]lut3d=%s:interp=tetrahedral,format=gbrp[g];[b]lut3d=%s:interp=tetrahedral,format=gbrp[f];"
                    "[1:v]scale=%d:%d:flags=bilinear,format=gbrp[m];[g][f][m]maskedmerge[o]" % (bang, bang_mat, W, H))

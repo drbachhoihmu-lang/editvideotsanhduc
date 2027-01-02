@@ -131,7 +131,9 @@ for i, c in enumerate(canh):
     nhan, icon = (KB["canh"][i] if i < len(KB["canh"]) else ("", "tim"))
     the.append({"kieu": "canh", "t": max(0, c["bat_dau"] - 0.2), "dai": c["het"] - c["bat_dau"] + 0.4, "dong": [nhan] if nhan else None, "icon": icon})
     tieng.append((SF + "cl_canh%d.wav" % (i % 3 + 1), c["bat_dau"] - 0.12, -13.0))
-vung = {"tren": max([0] + [x["het"] for x in moc["the"]]), "giua": 0.0}
+# chỉ khung tiêu đề chiếm chỗ trên; like/follow máy đã đặt sẵn nằm nửa dưới: giữ hình, thêm tiếng (MVI_4239, MVI_4246)
+vung = {"tren": max([0] + [x["het"] for x in moc["the"] if x["loai"] == "title"]), "giua": 0.0}
+san = [x for x in moc["the"] if x["loai"] in ("like", "follow") and x["bat_dau"] < DAI - 0.3]
 ds = []
 for o in KB["the"]:
     o = dict(o)
@@ -155,6 +157,8 @@ for i, o in enumerate(sorted(ds, key=lambda x: x["t"])):
         v = "tren" if k in TREN else "giua"
         if t < vung[v] - 0.02:
             sys.exit("Thẻ %s %s lúc %.2f chồng thẻ trước (hết %.2f)" % (k, o.get("chu", ""), t, vung[v]))
+        if v == "giua" and any(t < x["het"] and het > x["bat_dau"] for x in san):
+            sys.exit("Thẻ %s lúc %.2f đè hình like/follow máy đã đặt sẵn" % (k, t))
         vung[v] = het
     rong = {"buoc": 640 if o.get("icon") else 770, "y": 770, "canh_bao": 750}.get(k)
     if rong:
@@ -164,6 +168,8 @@ for i, o in enumerate(sorted(ds, key=lambda x: x["t"])):
     elif k == "canh_bao":
         tieng.append((SF + "cl_canh_bao.wav", t + 0.08, -17.0))
     elif k in ("y", "noi", "so"):
+        if k == "so" and rong_chu(o.get("nhan", ""), 46) > 714:   # khung tối đa 1000 px, trừ lề và hình
+            sys.exit("Thẻ số lúc %.2f: dòng “%s” dài quá khung, viết ngắn lại" % (t, o["nhan"]))
         tieng.append((SF + "cl_bup.wav", t + 0.03, -18.0))
     elif k == "dung_sai":
         o["co"] = min(52, int(52 * 800 / max(rong_chu(o["sai"], 52), rong_chu(o["dung"], 52))))
@@ -181,6 +187,7 @@ for i, o in enumerate(sorted(ds, key=lambda x: x["t"])):
         tieng.append((SF + ("click_follow.wav" if k == "follow" else "ting_like.wav"), t + (0.9 if k == "follow" else 0), -14.0))
     the.append(o)
     print("  %6.2f %-9s %s" % (t, k, o.get("chu") or o.get("sai") or o.get("nhan") or ""), flush=True)
+tieng += [(SF + ("click_follow.wav" if x["loai"] == "follow" else "ting_like.wav"), x["bat_dau"], -14.0) for x in san]
 canh_t = [x[1] for x in tieng[:len(canh)]]                   # tiếng thẻ sát tiếng vào cảnh thì nhường tiếng cảnh
 tieng = tieng[:len(canh)] + [x for x in tieng[len(canh):] if all(abs(x[1] - c) > 0.45 for c in canh_t)]
 

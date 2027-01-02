@@ -40,13 +40,15 @@ def apply(n, dry=False):
         miss = [x for x in g.get("xoa", []) + [[a, b] for a, b, *_ in g.get("doi", [])] if not find(x[0], x[1])]
         if miss:
             errs.append("%s: khong tim thay %s" % (g.get("ly_do", "")[:40], miss)); continue
+        # tim HET cac tu truoc khi doi moc: doi dan dan thi tu vua doi co the nam sat moc cu cua tu cung chu (MVI_4232 "nghệ … nghệ")
+        doi = [(find(t, s0), s1, e1) for t, s0, s1, e1 in g.get("doi", [])]
         for t, s0 in g.get("xoa", []):
             w = find(t, s0)
             for s in d["segments"]:
                 if w in s["words"]:
                     s["words"].remove(w); removed.append(tok(w)); break
-        for t, s0, s1, e1 in g.get("doi", []):
-            w = find(t, s0); w["s"], w["e"] = round(float(s1), 2), round(float(e1), 2)
+        for w, s1, e1 in doi:
+            w["s"], w["e"] = round(float(s1), 2), round(float(e1), 2)
         for t, s1, e1 in g.get("them", []):
             nw = {"w": " " + t, "s": round(float(s1), 2), "e": round(float(e1), 2)}
             prev = [w for w in allw() if w["s"] <= nw["s"]]
