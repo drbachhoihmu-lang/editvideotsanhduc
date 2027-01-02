@@ -19,9 +19,9 @@ import cv2
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-MAC_DINH = {"bat": True, "sang": 12, "tuong_phan": 8, "suc_song": 20, "nhiet": 0, "trang": 30, "vung_toi": 0, "cay": 0,   # màu người dùng chọn 02/01/2027 sau khi so hai bản MVI_4158 với "Màu số 4"
+MAC_DINH = {"bat": True, "sang": 12, "tuong_phan": 8, "suc_song": 12, "nhiet": 0, "trang": 35, "vung_toi": 0, "cay": 0,   # "Màu B": màu máy Mac bớt hồng — người dùng duyệt trên video MVI_4243, 02/01/2027
             # CHỈNH DA MẶT (5/12/2026, người dùng: "mặt nhợt nhạt quá"): chỉ vùng mặt + cổ, chỉ các điểm có màu da.
-            "mat_bat": True, "mat_hong": 50, "mat_am": 15, "mat_sang": 0}
+            "mat_bat": True, "mat_hong": -10, "mat_am": 4, "mat_sang": 6}
 MAT_O = ("mat_hong", "mat_am", "mat_sang")
 
 
@@ -96,6 +96,23 @@ def mat_f(rgb):
     m = np.clip(cv2.cvtColor(np.stack([np.clip(L, 0, 100), A, B], -1).astype(np.float32), cv2.COLOR_LAB2RGB), 0, 1)
     w = do_da(rgb)[..., None]
     return g + w * (m - g)
+
+
+def tay_w(rgb):
+    """Mức "là da tay" 0…1: màu da nhưng KHÔNG phải mặt bàn đỏ. Đo 02/01/2027 (Lab, MVI_4239/4243/4250): bàn góc màu 20–33°, L khoảng 55;
+    tay góc 38–55°, hoặc lòng bàn tay hồng nhưng sáng hơn bàn (L trên 65)."""
+    rgb = np.ascontiguousarray(rgb, dtype=np.float32)
+    lab = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB)
+    goc = np.degrees(np.arctan2(lab[..., 2], lab[..., 1]))
+    return do_da(rgb) * np.maximum(_muot(goc, 32.0, 41.0), _muot(lab[..., 0], 60.0, 68.0))
+
+
+def khung_f(rgb):
+    """Màu cho phần NGOÀI mặt: chỉnh cả khung, riêng da tay theo cùng thông số da mặt (người dùng chê tay vẫn hồng dù mặt đã bớt, 02/01/2027)."""
+    g = nen_f(rgb)
+    if not co_mat():
+        return g
+    return g + tay_w(rgb)[..., None] * (mat_f(rgb) - g)
 
 
 _LM = []
@@ -296,6 +313,7 @@ def ap_khung(f, hop):
     x = ve_chuan(f.astype(np.float32) / 255.0)
     g = nen_f(x)
     if co_mat() and hop is not None:
+        g = khung_f(x)
         na = cv2.resize(ve_na(hop, W, H), (W, H), interpolation=cv2.INTER_LINEAR).astype(np.float32)[..., None] / 255.0
         g = g + na * (mat_f(x) - g)
     return np.clip(g * 255.0 + 0.5, 0, 255).astype(np.uint8)
@@ -353,7 +371,7 @@ def run(src, dst):
     ma = ma_hoa()
     ra = os.path.basename(dst) + ".part.mp4"
     try:
-        ghi_bang(os.path.join(thu_muc, bang), lambda x: nen_f(ve_chuan(x)))
+        ghi_bang(os.path.join(thu_muc, bang), lambda x: (nen_f if hop is None else khung_f)(ve_chuan(x)))
         if hop is None:
             r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", src, "-map", "0:v:0", "-map", "0:a?", "-vf", "lut3d=%s:interp=tetrahedral" % bang]
                                + ma + ["-c:a", "copy", "-movflags", "+faststart", ra], cwd=thu_muc, capture_output=True, text=True)

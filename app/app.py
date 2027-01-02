@@ -1237,8 +1237,8 @@ def api_may_luu(d):
 
 
 # ------------------------------------------------------------------ chỉnh màu tổng thể (bước "Chỉnh màu" của dây chuyền — scripts/chinh_mau.py)
-MAU_MAC_DINH = {"bat": True, "sang": 12, "tuong_phan": 8, "suc_song": 20, "nhiet": 0, "trang": 30, "vung_toi": 0, "cay": 0,   # màu người dùng chọn 02/01/2027 sau khi so hai bản MVI_4158 với "Màu số 4"
-                "mat_bat": True, "mat_hong": 50, "mat_am": 15, "mat_sang": 0}                            # chỉnh riêng da mặt (5/12/2026)
+MAU_MAC_DINH = {"bat": True, "sang": 12, "tuong_phan": 8, "suc_song": 12, "nhiet": 0, "trang": 35, "vung_toi": 0, "cay": 0,   # "Màu B": màu máy Mac bớt hồng — người dùng duyệt trên video MVI_4243, 02/01/2027
+                "mat_bat": True, "mat_hong": -10, "mat_am": 4, "mat_sang": 6}                            # chỉnh riêng da mặt (5/12/2026)
 KHOANG_MAU = {"sang": (-100, 100), "tuong_phan": (-100, 100), "suc_song": (-100, 100), "nhiet": (-100, 100), "trang": (0, 100), "vung_toi": (0, 100), "cay": (0, 100),
               "mat_hong": (-100, 100), "mat_am": (-100, 100), "mat_sang": (-100, 100)}
 
